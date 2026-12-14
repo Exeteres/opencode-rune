@@ -86,7 +86,7 @@ string_enum! {
         Code = "code",
         /// Selectable highlighted unified diff with inline child slots.
         SelectableDiff = "selectableDiff",
-        /// A scrollable thread of user and assistant messages.
+        /// User and assistant messages in a scrollable timeline or as intrinsic content.
         Thread = "thread",
         /// A composer independent of the current session.
         ThreadComposer = "threadComposer",
@@ -428,6 +428,7 @@ pub static UI_FLYOUT_ROW_PROPS: PropsSpec = PropsSpec::new("UiFlyoutRowProps", S
 
 /// `UiFrameProps`.
 pub static UI_FRAME_PROPS: PropsSpec = PropsSpec::new("UiFrameProps", Some(&UI_BOX_PROPS), &[
+    PropSpec::new("instantChanges", PropType::Bool, false),
     PropSpec::new("direction", PropType::Enum("UiDirection"), false),
     PropSpec::new("borderSides", PropType::List("number"), false),
     PropSpec::new("focusReturn", PropType::String, false),
@@ -747,6 +748,7 @@ pub static UI_TEXT_PROPS: PropsSpec = PropsSpec::new("UiTextProps", Some(&UI_LAY
 
 /// `UiThreadComposerProps`.
 pub static UI_THREAD_COMPOSER_PROPS: PropsSpec = PropsSpec::new("UiThreadComposerProps", Some(&UI_LAYOUT_PROPS), &[
+    PropSpec::new("dock", PropType::Bool, false),
     PropSpec::new("selector", PropType::Record("UiThreadSelector"), false),
     PropSpec::new("onSelect", PropType::Handler, false),
     PropSpec::new("attachments", PropType::List("UiThreadAttachment"), false),
@@ -760,6 +762,7 @@ pub static UI_THREAD_COMPOSER_PROPS: PropsSpec = PropsSpec::new("UiThreadCompose
 
 /// `UiThreadProps`.
 pub static UI_THREAD_PROPS: PropsSpec = PropsSpec::new("UiThreadProps", Some(&UI_LAYOUT_PROPS), &[
+    PropSpec::new("presentation", PropType::Enum("ThreadPresentation"), false),
     PropSpec::new("messages", PropType::List("UiThreadMessage"), true),
 ]);
 

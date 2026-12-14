@@ -457,6 +457,10 @@
       { "value": "open", "doc": "Open annotation." },
       { "value": "resolved", "doc": "Resolved annotation." }
     ] },
+    { "name": "ThreadPresentation", "doc": "Layout of a standalone conversation.", "values": [
+      { "value": "timeline", "doc": "Scrollable timeline following the latest message (default)." },
+      { "value": "content", "doc": "Intrinsic-height messages without a viewport, timeline insets or user bubbles." }
+    ] },
     { "name": "ThreadRole", "rust": true, "doc": "The author of a thread message.", "values": [
       { "value": "user", "doc": "A user message." },
       { "value": "assistant", "doc": "An assistant reply." }
@@ -819,6 +823,7 @@
       { "name": "color", "type": "Color?", "doc": "The default text and icon color for descendants." }
     ] },
     { "name": "UiFrameProps", "kind": "record", "extends": ["UiBoxProps"], "doc": "`ui.frame` props: a layout container whose border takes layout space snapped to device pixels (`box-sizing: border-box`).", "fields": [
+      { "name": "instantChanges", "type": "boolean?", "doc": "Snap changes inside the frame and its own fill (including `selected`) instead of springing. Hover and presence transitions are configured separately." },
       { "name": "direction", "type": "UiDirection?", "doc": "Stack direction: `\"col\"` (default), `\"row\"` or `\"box\"`." },
       { "name": "borderSides", "type": "{ number }?", "doc": "Per-side border widths in points: `{ top, right, bottom, left }`. Overrides `borderWidth`." },
       { "name": "focusReturn", "type": "string?", "since": "1.7", "doc": "The key of the element that takes focus when this frame leaves while focus is on it or inside it: one view of a popover handing focus to the control that leads back to it. That element, or its first focusable child; nothing happens when none shows." },
@@ -1182,9 +1187,11 @@
       { "name": "text", "type": "string", "doc": "The message body." }
     ] },
     { "name": "UiThreadProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "A conversation independent of the session timeline. Use a distinct key per thread.", "fields": [
+      { "name": "presentation", "type": "ThreadPresentation?", "doc": "Defaults to `timeline`. Use `content` inside a parent that owns scrolling. Supply ordered text and attachment rows as separate messages to interleave them." },
       { "name": "messages", "type": "{ UiThreadMessage }", "doc": "Messages in chronological order." }
     ] },
     { "name": "UiThreadComposerProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "A standalone composer. Use a distinct key and editor per draft.", "fields": [
+      { "name": "dock", "type": "boolean?", "doc": "Apply the session dock's width limit and side insets (default true). Set false to fit the raised composer to its parent." },
       { "name": "selector", "type": "UiThreadSelector?", "doc": "Optional toolbar picker." },
       { "name": "onSelect", "type": "UiHandler?", "doc": "Receives the chosen id as event.value." },
       { "name": "attachments", "type": "{ UiThreadAttachment }?", "doc": "Controlled draft files. Clear alongside the editor after accepting a submission." },
@@ -3197,7 +3204,7 @@
     { "name": "splitPane", "category": "layout", "sig": "(props: UiSplitPaneProps, children: { UiNode }) -> UiNode", "props": "UiSplitPaneProps", "since": "1.15", "doc": "Two panes separated by a pointer- and keyboard-resizable divider." },
     { "name": "code", "category": "native", "since": "1.15", "sig": "(props: UiCodeProps) -> UiNode", "props": "UiCodeProps", "doc": "An inline syntax-highlighted code snippet without requiring a workspace file.", "native": { "engine": "Code view syntax highlighter", "native": "Tokenizing, theme color mapping, line numbers and optional wrapping", "js": "Code text, language, wrapping and display limits" } },
     { "name": "selectableDiff", "category": "native", "sig": "(props: UiSelectableDiffProps, children: { UiNode }?) -> UiNode", "props": "UiSelectableDiffProps", "doc": "Selectable highlighted unified diff with inline child slots.", "native": { "engine": "Code view", "native": "Selection, syntax, gutters and scrolling", "js": "Rows, annotations and actions" } },
-    { "name": "thread", "category": "native", "sig": "(props: UiThreadProps) -> UiNode", "props": "UiThreadProps", "doc": "A scrollable thread of user and assistant messages.", "native": { "engine": "Session view", "native": "Message layout and Markdown", "js": "Messages and identity" } },
+    { "name": "thread", "category": "native", "sig": "(props: UiThreadProps) -> UiNode", "props": "UiThreadProps", "doc": "User and assistant messages in a scrollable timeline or as intrinsic content.", "native": { "engine": "Session view", "native": "Message layout and Markdown", "js": "Messages and identity" } },
     { "name": "threadComposer", "category": "native", "sig": "(props: UiThreadComposerProps) -> UiNode", "props": "UiThreadComposerProps", "doc": "A composer independent of the current session.", "native": { "engine": "Session view", "native": "Editing, layout and submit control", "js": "Draft ownership and submission" } },
     { "name": "markdown", "category": "native", "sig": "(props: UiMarkdownProps) -> UiNode", "props": "UiMarkdownProps", "doc": "Markdown, as the timeline draws a reply.", "native": { "engine": "Markdown renderer with Mermaid diagrams", "native": "Parsing and AST caching, paragraph shaping, code fences, Mermaid layout", "js": "What to show, streaming state, highlights" } },
     { "name": "virtualList", "category": "native", "sig": "(props: UiVirtualListProps) -> UiNode", "props": "UiVirtualListProps", "doc": "A long list that builds only its visible rows.", "native": { "engine": "Virtualized rows", "native": "Viewport windowing, height cache, scroll anchoring, incremental mounting", "js": "Row count, version and each row's content" } },

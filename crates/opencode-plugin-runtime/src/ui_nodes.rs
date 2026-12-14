@@ -188,6 +188,10 @@ fn frame<S: 'static>(a: &mut NodeArgs) -> Result<El, String> {
         Some(other) => return Err(format!("direction must be col, row or box, got {other:?}")),
     };
     out = out.border_layout();
+    if a.flag("instantChanges") {
+        // instant_changes snaps layout, but selected and fill use the node's colour spring.
+        out = out.instant_changes().motion(Spring::NONE);
+    }
     if let Some(Data::List(sides)) = a.data("borderSides") {
         let _ = a.get("borderWidth");
         let w = |i: usize| match sides.get(i) {
