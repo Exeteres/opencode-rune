@@ -531,13 +531,15 @@ fn user_menu_shell(host: &dyn RewindHost, p: &Pal, session: &str, id: &str, pend
     if session.is_empty() || (pending && !can_rewind_session(host, session)) {
         return None;
     }
-    let open = host.rewind().menu_is(session, id);
-    Some(
-        session_view::timeline::user_menu_button(p, menu_key(id), opencode_i18n::t!("ui.message.moreActions"), open)
-            .expanded(open)
-            // `message-content.tsx:436`: default 16 pt `<Icon name="chevron-down" />` inside 20×20 IconButton.
-            .child(icon(&ic::CHEVRON_DOWN, 16.0).color(if open { p.icon } else { p.icon_muted })),
-    )
+    Some(message_chevron(p, menu_key(id), host.rewind().menu_is(session, id)))
+}
+
+/// Shared trigger for session and standalone messages.
+pub fn message_chevron(p: &Pal, key: String, open: bool) -> El {
+    session_view::timeline::user_menu_button(p, key, opencode_i18n::t!("ui.message.moreActions"), open)
+        .expanded(open)
+        // `message-content.tsx:436`: default 16 pt `<Icon name="chevron-down" />` inside 20×20 IconButton.
+        .child(icon(&ic::CHEVRON_DOWN, 16.0).color(if open { p.icon } else { p.icon_muted }))
 }
 
 /// The chevron in a user message's top trailing corner (`user-message-menu`): `chevron-down` at
@@ -551,8 +553,20 @@ pub fn user_menu<H: RewindHost + PopupHost + 'static>(host: &H, p: &Pal, session
 
 /// Message `mid`'s menu under its chevron: [`message_items`] in a menu of their own.
 fn message_menu(host: &dyn RewindHost, session: &str, mid: &str) -> Option<Menu> {
-    let menu = Menu::new(opencode_i18n::t!("ui.message.moreActions")).above().align(Align::End).min_width(160.0);
-    message_items(host, session, mid, menu)
+    message_items(host, session, mid, message_popup())
+}
+
+fn message_popup() -> Menu {
+    Menu::new(opencode_i18n::t!("ui.message.moreActions")).above().align(Align::End).min_width(160.0)
+}
+
+fn copy_item(body: &str) -> Item {
+    Item::new("copy", opencode_i18n::t!("ui.message.copyMessage")).icon(&ic::OUTLINE_COPY).enabled(!body.trim().is_empty())
+}
+
+/// A standalone message has no session history actions.
+pub fn copy_message_menu(body: &str, created_at: i64, now: i64) -> Menu {
+    message_popup().group(sent_time_label(created_at, now)).separator().item(copy_item(body))
 }
 
 /// Message `mid`'s items after `menu`'s, as Desktop builds them (`message-content.tsx:440-498`):
@@ -567,7 +581,7 @@ pub fn message_items(host: &dyn RewindHost, session: &str, mid: &str, mut menu: 
         if let Some(when) = sent_label(mid, now_ms) {
             menu = menu.group(when).separator();
         }
-        return Some(menu.item(Item::new("copy", opencode_i18n::t!("ui.message.copyMessage")).icon(&ic::OUTLINE_COPY).enabled(!reply.trim().is_empty())));
+        return Some(menu.item(copy_item(&reply)));
     }
     let delivered = message_body(host, session, mid);
     let pending = delivered.is_none();
@@ -581,7 +595,7 @@ pub fn message_items(host: &dyn RewindHost, session: &str, mid: &str, mut menu: 
     if root && pending {
         menu = menu.item(Item::new("queue", opencode_i18n::t!("ui.message.moveToQueue")).icon(&ic::BULLET_LIST).enabled(!busy));
     }
-    menu = menu.item(Item::new("copy", opencode_i18n::t!("ui.message.copyMessage")).icon(&ic::OUTLINE_COPY).enabled(!body.trim().is_empty()));
+    menu = menu.item(copy_item(&body));
     if !root {
         // Official `timeline-actions.ts:36-45`: child sessions omit fork, revert, and pending actions.
         return Some(menu);
@@ -717,6 +731,10 @@ pub fn sent_label(id: &str, now: i64) -> Option<String> {
         let hex = id.strip_prefix("msg_")?.get(..12)?;
         u64::from_str_radix(hex, 16).ok().map(|v| (v >> 12) as i64).filter(|&v| v > 1_500_000_000_000)
     })?;
+    Some(sent_time_label(ms, now))
+}
+
+fn sent_time_label(ms: i64, now: i64) -> String {
     use opencode_i18n::date::{self, Style};
     let (sent, today) = (session_view::turn_errors::moment(LocalTime::at(ms)), session_view::turn_errors::moment(LocalTime::at(now)));
     let days = today.days() - sent.days();
@@ -724,7 +742,7 @@ pub fn sent_label(id: &str, now: i64) -> Option<String> {
     if let Some(day) = date::relative_day(-days).filter(|_| days >= 0) {
         let mut word = day.chars();
         let first = word.next().map(|c| c.to_uppercase().collect::<String>()).unwrap_or_default();
-        return Some(format!("{first}{}, {}", word.as_str(), date::format(Style::Time, sent)));
+        return format!("{first}{}, {}", word.as_str(), date::format(Style::Time, sent));
     }
-    Some(date::format(if sent.year == today.year { Style::MonthDayTime } else { Style::DateTime }, sent))
+    date::format(if sent.year == today.year { Style::MonthDayTime } else { Style::DateTime }, sent)
 }

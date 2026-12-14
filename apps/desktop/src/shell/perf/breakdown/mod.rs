@@ -674,6 +674,7 @@ fn deps_bytes(deps: &Vec<crate::plugin_host::cx::Dep>) -> usize {
             | Dep::Resource(_, s)
             | Dep::Popover(_, s)
             | Dep::Dialog(_, s)
+            | Dep::ThreadMenu(s)
             | Dep::Panel(_, s)
             | Dep::LayoutScroll(_, s)
             | Dep::Embed(_, s)

@@ -2011,6 +2011,7 @@ What a handler receives.
 | `attachments` | `UiThreadAttachment[] \| undefined` | The complete thread draft file list after a change or on submit. |
 | `error` | `string \| undefined` | Why a thread attachment could not be added. |
 | `segments` | `UiDiffSegment[] \| undefined` | Nonempty selected ranges in display order for `ui.selectableDiff`. |
+| `activeRow` | `number \| undefined` | Focus end of a settled diff selection: the first segment's row for backward selections, the last for forward selections. |
 | `selectionSource` | `SelectionSource \| undefined` | Origin of the settled selection in `ui.selectableDiff`'s `onSelect`. |
 | `checked` | `boolean \| undefined` | A `change` event: the new state. |
 | `path` | `string \| undefined` | A `select` event: the picked path. |
@@ -2816,6 +2817,17 @@ A visible line. Use stable keys when inserting context.
 | `before` | `number \| undefined` | Zero-based child index to insert before this row. |
 | `after` | `number \| undefined` | Zero-based child index to insert after this row. |
 
+### UiDiffVisibleRange
+
+Inclusive display row indices from the diff's rows.
+
+| Field | Type | Description |
+|---|---|---|
+| `key` | `string` | Stable selection identity. Change to repeat the request. |
+| `startRow` | `number` | First row. |
+| `endRow` | `number` | Last row. |
+| `activeRow` | `number \| undefined` | Row to keep visible if the range exceeds the viewport. Defaults to endRow. |
+
 ### UiSelectableDiffProps
 
 A unified diff with inline children indexed by the rows. Use a distinct key per document.
@@ -2824,12 +2836,13 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 
 | Field | Type | Description |
 |---|---|---|
+| `keepVisibleRange` | `UiDiffVisibleRange \| undefined` | Instead of centering, minimally scroll vertically after a range change or viewport resize. Leaves focus and manual scrolling alone. |
 | `path` | `string` | Filename for syntax highlighting. |
 | `rows` | `UiSelectableDiffRow[]` | Visible rows in display order. |
 | `highlights` | `UiDiffHighlight[] \| undefined` | Persistent highlights, including after focus moves to an inline editor. |
 | `revealRow` | `number \| undefined` | Center this row and reveal its trailing content on navigation. Defaults to the last selected highlight. |
 | `revealKey` | `string \| undefined` | Change to repeat a jump to the same row. |
-| `onSelect` | `UiHandler \| undefined` | Receives event.segments, event.text and event.selectionSource on a nonempty selection. Insert an inline action after the last segment's row and focus it only for pointer selections to preserve keyboard navigation. |
+| `onSelect` | `UiHandler \| undefined` | Receives event.segments, event.activeRow, event.text and event.selectionSource on a nonempty selection. Focus an editor only for pointer selections to preserve keyboard navigation. |
 
 ### UiThreadAttachment
 
@@ -2878,6 +2891,15 @@ One message in a thread.
 | `role` | `ThreadRole` | The message author. |
 | `text` | `string` | The message body. |
 
+### UiThreadCopyMenu
+
+One original message represented by the content rows.
+
+| Field | Type | Description |
+|---|---|---|
+| `text` | `string` | Exact text to copy. Blank text omits the trigger. |
+| `createdAt` | `number` | Message creation time in Unix milliseconds. |
+
 ### UiThreadProps
 
 A conversation independent of the session timeline. Use a distinct key per thread.
@@ -2886,6 +2908,7 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 
 | Field | Type | Description |
 |---|---|---|
+| `copyMenu` | `UiThreadCopyMenu \| undefined` | In `content` presentation, replace per-row copy controls with one native message menu. Use a distinct thread key per original message. |
 | `presentation` | `ThreadPresentation \| undefined` | Defaults to `timeline`. Use `content` inside a parent that owns scrolling. Supply ordered text and attachment rows as separate messages to interleave them. |
 | `messages` | `UiThreadMessage[]` | Messages in chronological order. |
 

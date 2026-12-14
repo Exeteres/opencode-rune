@@ -13,6 +13,32 @@ use crate::{App, palette::pal, plugin_host::cx};
 
 const HEIGHT: f32 = 22.0;
 
+// Read the viewport and all three strips in one layout pass. Inline children can
+// have arbitrary heights, so a row count cannot tell us whether the range fits.
+fn keep_visible(tx: &mut Tx, view: &str, lines: &[String; 3]) {
+    let rects = Rc::new(std::cell::RefCell::new([None; 4]));
+    let lines = Rc::new(lines.clone());
+    for (i, key) in std::iter::once(view).chain(lines.iter().map(String::as_str)).enumerate() {
+        let rects = rects.clone();
+        let lines = lines.clone();
+        tx.read_layout(key.to_owned(), move |_: &mut App, rect, tx| {
+            let mut rects = rects.borrow_mut();
+            rects[i] = rect;
+            let [Some([_, top, _, h]), Some(first), Some(last), Some(active)] = *rects else { return };
+            if h <= 0.0 { return; }
+            let (start, end, a, b) = if last[1] + last[3] - first[1] > h {
+                (active, active, 2, 2)
+            } else { (first, last, 0, 1) };
+            if start[1] < top {
+                tx.scroll_key_to(lines[a].clone(), 0.0);
+            } else if end[1] + end[3] > top + h {
+                tx.scroll_key_to(lines[b].clone(), (h - end[3]).max(0.0));
+            }
+        });
+    }
+    tx.live_only();
+}
+
 type Edges = std::cell::RefCell<FxHashMap<String, (String, f32)>>;
 pub(crate) static EDGES: opencode_kernel::Slot<Edges> = opencode_kernel::Slot::new();
 
@@ -143,6 +169,8 @@ pub(super) fn node(a: &mut NodeArgs) -> Result<El, String> {
     let reveal = a.number("revealRow").map(|v| v as i64).or_else(|| marks.groups.iter()
         .filter(|((kind, _), _)| *kind == "selected").map(|(_, (_, end))| *end).max());
     let mut jump = None;
+    let range = a.data("keepVisibleRange");
+    let mut frame = col().w_full().grow(1.0).min_h(0.0).scroll_anchor();
     let lang = a.string("path").and_then(lang_for_path);
     let mut syntax = vec![Vec::new(); items.len()];
     let mut base = 0;
@@ -181,7 +209,7 @@ pub(super) fn node(a: &mut NodeArgs) -> Result<El, String> {
             Some("meta") => ("", look.bg), _ => return Err("Unknown diff row kind".into()),
         };
         let line_key = format!("{scope}-line-{key}");
-        if reveal == Some(index) { jump = Some(line_key.clone()); }
+        if range.is_none() && reveal == Some(index) { jump = Some(line_key.clone()); }
         let mut strip = row().key(line_key.clone()).role("listitem").w_full().h(HEIGHT).center_y().fill(bg);
         if marker.is_empty() {
             strip = strip.pl(12.0).no_scroll_anchor();
@@ -213,7 +241,24 @@ pub(super) fn node(a: &mut NodeArgs) -> Result<El, String> {
         strip = strip.child(body);
         rows = slot(rows.child(strip), item, "after", &mut children, viewport)?;
     }
-    if let Some(key) = jump {
+    if let Some(range) = range {
+        let token = range.get("key").as_str().ok_or("Missing range key")?;
+        let start = range.get("startRow").as_i64().ok_or("Missing startRow")?;
+        let end = range.get("endRow").as_i64().ok_or("Missing endRow")?;
+        let active = range.get("activeRow").as_i64().unwrap_or(end);
+        let line = |index| items.iter().find(|r| r.get("row").as_i64() == Some(index))
+            .and_then(|r| r.get("key").as_str()).map(|key| format!("{scope}-line-{key}"));
+        if let [Some(first), Some(last), Some(active_line)] = [start, end, active].map(line) {
+            let lines = [first, last, active_line];
+            let view = scope.clone();
+            let mounted = lines.clone();
+            // Only the marker remounts on selection extension, never the focused source or scroll view.
+            rows = rows.child(rune::el().absolute(0.0, 0.0).key(format!("range-{scope}-{start}-{end}-{active}-{token}"))
+                .on_mount(move |_: &mut App, tx| keep_visible(tx, &view, &mounted)));
+            let view = scope.clone();
+            frame = frame.on_layout_tx(move |_: &mut App, _, tx| keep_visible(tx, &view, &lines));
+        }
+    } else if let Some(key) = jump {
         let token = a.string("revealKey").unwrap_or_default();
         let view = scope.clone();
         rows = rows.child(rune::el().absolute(0.0, 0.0).key(format!("jump-{key}-{token}"))
@@ -252,15 +297,18 @@ pub(super) fn node(a: &mut NodeArgs) -> Result<El, String> {
                 app.kernel.slots.untracked(&INPUT).replace(Some((view.clone(), SelectionSource::Pointer)));
                 return;
             }
-            if let Some((body, parts)) = change.selection().and_then(|sel| selected(sel, &sources)) {
+            if let Some(sel) = change.selection()
+                && let Some((body, parts)) = selected(sel, &sources) {
+                let active = if sel.backward() { parts.first() } else { parts.last() };
+                let Some(active_row) = active.map(|part| part.get("row").clone()) else { return };
                 let source = app.kernel.slots.untracked(&INPUT).borrow_mut()
                     .take_if(|(key, _)| key == &view).map_or(SelectionSource::Programmatic, |(_, source)| source);
-                cb.run(app, tx, vec![("text", Data::String(body)), ("segments", Data::List(parts)),
+                cb.run(app, tx, vec![("text", Data::String(body)), ("segments", Data::List(parts)), ("activeRow", active_row),
                     ("selectionSource", Data::String(source.as_str().to_owned()))]);
             }
         });
     }
     let bar = scroller::native_bar(&p).min_thumb(24.0).row_pitch(HEIGHT);
     Ok(scroller::scroller(scope).bar(scroller::Bar::Styled(bar)).scroll_xy()
-        .build::<App>(&p, col().w_full().grow(1.0).min_h(0.0).scroll_anchor(), rows))
+        .build::<App>(&p, frame, rows))
 }

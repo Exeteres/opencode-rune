@@ -652,6 +652,7 @@
       { "name": "attachments", "type": "{ UiThreadAttachment }?", "doc": "The complete thread draft file list after a change or on submit." },
       { "name": "error", "type": "string?", "doc": "Why a thread attachment could not be added." },
       { "name": "segments", "type": "{ UiDiffSegment }?", "doc": "Nonempty selected ranges in display order for `ui.selectableDiff`." },
+      { "name": "activeRow", "type": "integer?", "doc": "Focus end of a settled diff selection: the first segment's row for backward selections, the last for forward selections." },
       { "name": "selectionSource", "type": "SelectionSource?", "doc": "Origin of the settled selection in `ui.selectableDiff`'s `onSelect`." },
       { "name": "checked", "type": "boolean?", "doc": "A `change` event: the new state." },
       { "name": "path", "type": "string?", "doc": "A `select` event: the picked path." },
@@ -1152,13 +1153,20 @@
       { "name": "before", "type": "integer?", "doc": "Zero-based child index to insert before this row." },
       { "name": "after", "type": "integer?", "doc": "Zero-based child index to insert after this row." }
     ] },
+    { "name": "UiDiffVisibleRange", "kind": "record", "doc": "Inclusive display row indices from the diff's rows.", "fields": [
+      { "name": "key", "type": "string", "doc": "Stable selection identity. Change to repeat the request." },
+      { "name": "startRow", "type": "integer", "doc": "First row." },
+      { "name": "endRow", "type": "integer", "doc": "Last row." },
+      { "name": "activeRow", "type": "integer?", "doc": "Row to keep visible if the range exceeds the viewport. Defaults to endRow." }
+    ] },
     { "name": "UiSelectableDiffProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "A unified diff with inline children indexed by the rows. Use a distinct key per document.", "fields": [
+      { "name": "keepVisibleRange", "type": "UiDiffVisibleRange?", "doc": "Instead of centering, minimally scroll vertically after a range change or viewport resize. Leaves focus and manual scrolling alone." },
       { "name": "path", "type": "string", "doc": "Filename for syntax highlighting." },
       { "name": "rows", "type": "{ UiSelectableDiffRow }", "doc": "Visible rows in display order." },
       { "name": "highlights", "type": "{ UiDiffHighlight }?", "doc": "Persistent highlights, including after focus moves to an inline editor." },
       { "name": "revealRow", "type": "integer?", "doc": "Center this row and reveal its trailing content on navigation. Defaults to the last selected highlight." },
       { "name": "revealKey", "type": "string?", "doc": "Change to repeat a jump to the same row." },
-      { "name": "onSelect", "type": "UiHandler?", "doc": "Receives event.segments, event.text and event.selectionSource on a nonempty selection. Insert an inline action after the last segment's row and focus it only for pointer selections to preserve keyboard navigation." }
+      { "name": "onSelect", "type": "UiHandler?", "doc": "Receives event.segments, event.activeRow, event.text and event.selectionSource on a nonempty selection. Focus an editor only for pointer selections to preserve keyboard navigation." }
     ] },
     { "name": "UiThreadAttachment", "kind": "record", "rust": true, "doc": "An inline file, at most 5 MiB before encoding.", "fields": [
       { "name": "id", "type": "string", "doc": "Stable file identity." },
@@ -1187,7 +1195,12 @@
       { "name": "role", "type": "ThreadRole", "doc": "The message author." },
       { "name": "text", "type": "string", "doc": "The message body." }
     ] },
+    { "name": "UiThreadCopyMenu", "kind": "record", "doc": "One original message represented by the content rows.", "fields": [
+      { "name": "text", "type": "string", "doc": "Exact text to copy. Blank text omits the trigger." },
+      { "name": "createdAt", "type": "number", "doc": "Message creation time in Unix milliseconds." }
+    ] },
     { "name": "UiThreadProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "A conversation independent of the session timeline. Use a distinct key per thread.", "fields": [
+      { "name": "copyMenu", "type": "UiThreadCopyMenu?", "doc": "In `content` presentation, replace per-row copy controls with one native message menu. Use a distinct thread key per original message." },
       { "name": "presentation", "type": "ThreadPresentation?", "doc": "Defaults to `timeline`. Use `content` inside a parent that owns scrolling. Supply ordered text and attachment rows as separate messages to interleave them." },
       { "name": "messages", "type": "{ UiThreadMessage }", "doc": "Messages in chronological order." }
     ] },

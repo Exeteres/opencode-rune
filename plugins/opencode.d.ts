@@ -461,6 +461,8 @@ interface UiEvent {
     error?: string;
     /** Nonempty selected ranges in display order for `ui.selectableDiff`. */
     segments?: UiDiffSegment[];
+    /** Focus end of a settled diff selection: the first segment's row for backward selections, the last for forward selections. */
+    activeRow?: number;
     /** Origin of the settled selection in `ui.selectableDiff`'s `onSelect`. */
     selectionSource?: SelectionSource;
     /** A `change` event: the new state. */
@@ -4864,6 +4866,18 @@ interface UiSelectableDiffRow {
     after?: number;
 }
 
+/** Inclusive display row indices from the diff's rows. */
+interface UiDiffVisibleRange {
+    /** Stable selection identity. Change to repeat the request. */
+    key: string;
+    /** First row. */
+    startRow: number;
+    /** Last row. */
+    endRow: number;
+    /** Row to keep visible if the range exceeds the viewport. Defaults to endRow. */
+    activeRow?: number;
+}
+
 /** A unified diff with inline children indexed by the rows. Use a distinct key per document. */
 interface UiSelectableDiffProps {
     /** Identity among siblings across renders, and the anchor key for popovers and menus. */
@@ -4936,6 +4950,8 @@ interface UiSelectableDiffProps {
      * @since 1.10
      */
     cursor?: "default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out";
+    /** Instead of centering, minimally scroll vertically after a range change or viewport resize. Leaves focus and manual scrolling alone. */
+    keepVisibleRange?: UiDiffVisibleRange;
     /** Filename for syntax highlighting. */
     path: string;
     /** Visible rows in display order. */
@@ -4946,7 +4962,7 @@ interface UiSelectableDiffProps {
     revealRow?: number;
     /** Change to repeat a jump to the same row. */
     revealKey?: string;
-    /** Receives event.segments, event.text and event.selectionSource on a nonempty selection. Insert an inline action after the last segment's row and focus it only for pointer selections to preserve keyboard navigation. */
+    /** Receives event.segments, event.activeRow, event.text and event.selectionSource on a nonempty selection. Focus an editor only for pointer selections to preserve keyboard navigation. */
     onSelect?: UiHandler;
 }
 
@@ -5002,6 +5018,14 @@ interface UiThreadMessage {
     role: ThreadRole;
     /** The message body. */
     text: string;
+}
+
+/** One original message represented by the content rows. */
+interface UiThreadCopyMenu {
+    /** Exact text to copy. Blank text omits the trigger. */
+    text: string;
+    /** Message creation time in Unix milliseconds. */
+    createdAt: number;
 }
 
 /** A conversation independent of the session timeline. Use a distinct key per thread. */
@@ -5076,6 +5100,8 @@ interface UiThreadProps {
      * @since 1.10
      */
     cursor?: "default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out";
+    /** In `content` presentation, replace per-row copy controls with one native message menu. Use a distinct thread key per original message. */
+    copyMenu?: UiThreadCopyMenu;
     /** Defaults to `timeline`. Use `content` inside a parent that owns scrolling. Supply ordered text and attachment rows as separate messages to interleave them. */
     presentation?: ThreadPresentation;
     /** Messages in chronological order. */
@@ -12241,11 +12267,13 @@ declare module "@opencode/ui" {
         type DiffSegment = UiDiffSegment;
         type DiffHighlight = UiDiffHighlight;
         type SelectableDiffRow = UiSelectableDiffRow;
+        type DiffVisibleRange = UiDiffVisibleRange;
         type SelectableDiffProps = UiSelectableDiffProps;
         type ThreadAttachment = UiThreadAttachment;
         type ThreadChoice = UiThreadChoice;
         type ThreadSelector = UiThreadSelector;
         type ThreadMessage = UiThreadMessage;
+        type ThreadCopyMenu = UiThreadCopyMenu;
         type ThreadProps = UiThreadProps;
         type ThreadComposerProps = UiThreadComposerProps;
         type MarkdownProps = UiMarkdownProps;
@@ -12325,11 +12353,13 @@ declare module "@rune/ui" {
         type DiffSegment = UiDiffSegment;
         type DiffHighlight = UiDiffHighlight;
         type SelectableDiffRow = UiSelectableDiffRow;
+        type DiffVisibleRange = UiDiffVisibleRange;
         type SelectableDiffProps = UiSelectableDiffProps;
         type ThreadAttachment = UiThreadAttachment;
         type ThreadChoice = UiThreadChoice;
         type ThreadSelector = UiThreadSelector;
         type ThreadMessage = UiThreadMessage;
+        type ThreadCopyMenu = UiThreadCopyMenu;
         type ThreadProps = UiThreadProps;
         type ThreadComposerProps = UiThreadComposerProps;
         type MarkdownProps = UiMarkdownProps;
