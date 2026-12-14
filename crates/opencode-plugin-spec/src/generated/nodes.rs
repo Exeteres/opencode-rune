@@ -429,6 +429,7 @@ pub static UI_FLYOUT_ROW_PROPS: PropsSpec = PropsSpec::new("UiFlyoutRowProps", S
 /// `UiFrameProps`.
 pub static UI_FRAME_PROPS: PropsSpec = PropsSpec::new("UiFrameProps", Some(&UI_BOX_PROPS), &[
     PropSpec::new("instantChanges", PropType::Bool, false),
+    PropSpec::new("initialScrollY", PropType::Number, false),
     PropSpec::new("direction", PropType::Enum("UiDirection"), false),
     PropSpec::new("borderSides", PropType::List("number"), false),
     PropSpec::new("focusReturn", PropType::String, false),

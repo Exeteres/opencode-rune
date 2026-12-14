@@ -20,6 +20,7 @@ pub fn all() -> Vec<HostNode> {
         |command| cx::with_app(|app| app.catalog().into_iter().find(|c| c.id == command).and_then(|c| c.chord)).flatten(),
     );
     all.extend([
+        ui_nodes::node("frame", super::frame::node),
         ui_nodes::node("image", services::images::node),
         ui_nodes::node("video", services::video::video_node),
         ui_nodes::node("surface", super::surface::node),

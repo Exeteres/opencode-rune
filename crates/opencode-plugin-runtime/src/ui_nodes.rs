@@ -98,7 +98,6 @@ pub fn base_nodes<S: 'static>(
     catalog_chord: fn(&str) -> Option<Chord>,
 ) -> Vec<HostNode> {
     vec![
-        node("frame", frame::<S>),
         node("listbox", listbox::<S>),
         node("option", option::<S>),
         node("divider", divider),
@@ -180,7 +179,7 @@ pub fn dir(a: &NodeArgs) -> Option<Direction> {
 /// A layout container whose border takes room in layout (`El::border_layout`), snapped to whole
 /// device pixels at every scale the way CSS `box-sizing: border-box` does. Standard `UiBoxProps`
 /// apply automatically via `rune-psychoscript`'s host-node prop pass.
-fn frame<S: 'static>(a: &mut NodeArgs) -> Result<El, String> {
+pub fn frame<S: 'static>(a: &mut NodeArgs) -> Result<El, String> {
     let mut out = match a.string("direction") {
         Some("row") => row(),
         Some("box") => el(),

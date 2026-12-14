@@ -161,6 +161,7 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
         builder.register_slot(&ui::prompt_dialog::PROMPT_DIALOG);
         builder.register_slot(&ui::thread::picker::PICKER);
         builder.register_slot(&ui::selectable_diff::EDGES);
+        builder.register_slot(&ui::frame::REPORTS);
         builder.register_slot(&ui::selectable_diff::INPUT);
         builder.register_slot(&ui::thread::files::PENDING);
         builder.register_slot(&ui::inspector::PLUGIN_INSPECTOR);
