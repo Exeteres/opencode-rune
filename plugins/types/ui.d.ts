@@ -50,6 +50,13 @@ declare namespace ui {
     type DropZoneProps = UiDropZoneProps;
     type SplitPaneProps = UiSplitPaneProps;
     type CodeProps = UiCodeProps;
+    type DiffSegment = UiDiffSegment;
+    type DiffHighlight = UiDiffHighlight;
+    type SelectableDiffRow = UiSelectableDiffRow;
+    type SelectableDiffProps = UiSelectableDiffProps;
+    type ThreadAttachment = UiThreadAttachment;
+    type ThreadChoice = UiThreadChoice;
+    type ThreadSelector = UiThreadSelector;
     type ThreadMessage = UiThreadMessage;
     type ThreadProps = UiThreadProps;
     type ThreadComposerProps = UiThreadComposerProps;

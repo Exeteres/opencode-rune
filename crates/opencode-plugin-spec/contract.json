@@ -439,6 +439,19 @@
       { "value": "standard", "since": "1.5", "doc": "Standard modal dialog layer, beneath elevated system recovery and server dialogs." },
       { "value": "elevated", "since": "1.5", "doc": "Elevated modal dialog layer, above standard dialogs and recovery prompts. The default." }
     ] },
+    { "name": "DiffRowKind", "doc": "A unified diff row.", "values": [
+      { "value": "add", "doc": "Added source." },
+      { "value": "delete", "doc": "Deleted source." },
+      { "value": "context", "doc": "Unchanged source." },
+      { "value": "hunk", "doc": "Hunk header." },
+      { "value": "meta", "doc": "Other visible metadata." }
+    ] },
+    { "name": "DiffHighlightKind", "doc": "A persistent annotation style.", "values": [
+      { "value": "draft", "doc": "In progress." },
+      { "value": "selected", "doc": "Selected annotation." },
+      { "value": "open", "doc": "Open annotation." },
+      { "value": "resolved", "doc": "Resolved annotation." }
+    ] },
     { "name": "ThreadRole", "rust": true, "doc": "The author of a thread message.", "values": [
       { "value": "user", "doc": "A user message." },
       { "value": "assistant", "doc": "An assistant reply." }
@@ -626,7 +639,10 @@
       { "name": "kind", "type": "UiEventKind", "doc": "What happened." },
       { "name": "key", "type": "string?", "doc": "The `key` of the element the event came from." },
       { "name": "entered", "type": "boolean?", "doc": "A `hover` event: true as the pointer enters, false as it leaves." },
-      { "name": "text", "type": "string?", "doc": "A `submit` event: the field's text." },
+      { "name": "text", "type": "string?", "doc": "Submitted text or selected diff slices joined by newlines." },
+      { "name": "attachments", "type": "{ UiThreadAttachment }?", "doc": "The complete thread draft file list after a change or on submit." },
+      { "name": "error", "type": "string?", "doc": "Why a thread attachment could not be added." },
+      { "name": "segments", "type": "{ UiDiffSegment }?", "doc": "Nonempty selected ranges in display order for `ui.selectableDiff`." },
       { "name": "checked", "type": "boolean?", "doc": "A `change` event: the new state." },
       { "name": "path", "type": "string?", "doc": "A `select` event: the picked path." },
       { "name": "value", "type": "string?", "doc": "A `change` event of `ui.segmented`: the picked item's id." },
@@ -1105,7 +1121,56 @@
       { "name": "lineNumbers", "type": "boolean?", "since": "1.15", "doc": "Shows a line-number gutter beside each line. Defaults to false." },
       { "name": "maxLines", "type": "integer?", "since": "1.15", "doc": "Caps visible viewport height to this many lines (scrolling when content exceeds it)." }
     ] },
+    { "name": "UiDiffSegment", "kind": "record", "rust": true, "doc": "A half-open range in one original row, in UTF-16 code units.", "fields": [
+      { "name": "row", "type": "integer", "doc": "Original row index." },
+      { "name": "start", "type": "integer", "doc": "Inclusive offset." },
+      { "name": "end", "type": "integer", "doc": "Exclusive offset." }
+    ] },
+    { "name": "UiDiffHighlight", "kind": "record", "extends": ["UiDiffSegment"], "doc": "A persistent range.", "fields": [
+      { "name": "kind", "type": "DiffHighlightKind", "doc": "Annotation style." },
+      { "name": "group", "type": "string?", "doc": "Distinguishes separate multiline selections of the same kind." }
+    ] },
+    { "name": "UiSelectableDiffRow", "kind": "record", "doc": "A visible line. Use stable keys when inserting context.", "fields": [
+      { "name": "key", "type": "string", "doc": "Unique source identity, independent of display order." },
+      { "name": "row", "type": "integer", "doc": "Unique original row index." },
+      { "name": "kind", "type": "DiffRowKind", "doc": "Source or metadata kind." },
+      { "name": "text", "type": "string", "doc": "Source without the marker, or the full metadata text." },
+      { "name": "oldLine", "type": "integer?", "doc": "Old line number." },
+      { "name": "newLine", "type": "integer?", "doc": "New line number." },
+      { "name": "before", "type": "integer?", "doc": "Zero-based child index to insert before this row." },
+      { "name": "after", "type": "integer?", "doc": "Zero-based child index to insert after this row." }
+    ] },
+    { "name": "UiSelectableDiffProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "A unified diff with inline children indexed by the rows. Use a distinct key per document.", "fields": [
+      { "name": "path", "type": "string", "doc": "Filename for syntax highlighting." },
+      { "name": "rows", "type": "{ UiSelectableDiffRow }", "doc": "Visible rows in display order." },
+      { "name": "highlights", "type": "{ UiDiffHighlight }?", "doc": "Persistent highlights, including after focus moves to an inline editor." },
+      { "name": "revealRow", "type": "integer?", "doc": "Center this row and reveal its trailing content on navigation. Defaults to the last selected highlight." },
+      { "name": "revealKey", "type": "string?", "doc": "Change to repeat a jump to the same row." },
+      { "name": "onSelect", "type": "UiHandler?", "doc": "Receives event.segments and event.text on a nonempty selection. Insert an inline action after the last segment's row." }
+    ] },
+    { "name": "UiThreadAttachment", "kind": "record", "rust": true, "doc": "An inline file, at most 5 MiB before encoding.", "fields": [
+      { "name": "id", "type": "string", "doc": "Stable file identity." },
+      { "name": "name", "type": "string", "doc": "Display filename." },
+      { "name": "mime", "type": "string", "doc": "Media type." },
+      { "name": "dataUrl", "type": "string", "doc": "Inline data URL with standard padded base64." }
+    ] },
+    { "name": "UiThreadChoice", "kind": "record", "doc": "A toolbar option.", "fields": [
+      { "name": "id", "type": "string", "doc": "Opaque unique value." },
+      { "name": "label", "type": "string", "doc": "Displayed name." },
+      { "name": "group", "type": "string?", "doc": "Section heading." },
+      { "name": "search", "type": "string?", "doc": "Additional searchable terms." },
+      { "name": "disabled", "type": "boolean?", "doc": "Unavailable choice." }
+    ] },
+    { "name": "UiThreadSelector", "kind": "record", "doc": "Searchable picker inside the composer toolbar.", "fields": [
+      { "name": "label", "type": "string", "doc": "Accessible title." },
+      { "name": "placeholder", "type": "string?", "doc": "Prompt when no choice is selected." },
+      { "name": "value", "type": "string?", "doc": "Current option id." },
+      { "name": "disabled", "type": "boolean?", "doc": "Disables the trigger independently of the editor." },
+      { "name": "options", "type": "{ UiThreadChoice }", "doc": "Options in display order." }
+    ] },
     { "name": "UiThreadMessage", "kind": "record", "rust": true, "doc": "One message in a thread.", "fields": [
+      { "name": "attachments", "type": "{ UiThreadAttachment }?", "doc": "Inline images and files." },
+      { "name": "byline", "type": "string?", "doc": "Optional author and origin label above this message." },
       { "name": "id", "type": "string", "doc": "Stable identifier within this thread." },
       { "name": "role", "type": "ThreadRole", "doc": "The message author." },
       { "name": "text", "type": "string", "doc": "The message body." }
@@ -1114,10 +1179,15 @@
       { "name": "messages", "type": "{ UiThreadMessage }", "doc": "Messages in chronological order." }
     ] },
     { "name": "UiThreadComposerProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "A standalone composer. Use a distinct key and editor per draft.", "fields": [
+      { "name": "selector", "type": "UiThreadSelector?", "doc": "Optional toolbar picker." },
+      { "name": "onSelect", "type": "UiHandler?", "doc": "Receives the chosen id as event.value." },
+      { "name": "attachments", "type": "{ UiThreadAttachment }?", "doc": "Controlled draft files. Clear alongside the editor after accepting a submission." },
+      { "name": "onAttachmentsChange", "type": "UiHandler?", "doc": "Enables native file input. Store event.attachments per draft and display event.error if present." },
       { "name": "editor", "type": "Editor", "doc": "A plugin-owned draft created with `ctx.CreateEditor`." },
       { "name": "placeholder", "type": "string?", "doc": "Shows when empty." },
       { "name": "disabled", "type": "boolean?", "doc": "Blocks editing and submission." },
-      { "name": "onSubmit", "type": "UiHandler", "doc": "Receives `event.text`. Clear the editor after accepting the submission." }
+      { "name": "onDismiss", "type": "UiHandler?", "doc": "Dismiss an idle inline draft on Escape or focus leaving the composer." },
+      { "name": "onSubmit", "type": "UiHandler", "doc": "Receives `event.text` and `event.attachments`. Clear both after accepting the submission." }
     ] },
     { "name": "UiMarkdownProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "`ui.markdown` props. Native: parsing, shaping, code fences and Mermaid diagrams stay in the host.", "fields": [
       { "name": "source", "type": "string", "doc": "The Markdown." },
@@ -3119,6 +3189,7 @@
     { "name": "dropZone", "category": "control", "sig": "(props: UiDropZoneProps, children: { UiNode }?) -> UiNode", "props": "UiDropZoneProps", "since": "1.15", "doc": "Drop target accepting items from `ui.dragItem` sources in the same `group`, with before/inside/after placement." },
     { "name": "splitPane", "category": "layout", "sig": "(props: UiSplitPaneProps, children: { UiNode }) -> UiNode", "props": "UiSplitPaneProps", "since": "1.15", "doc": "Two panes separated by a pointer- and keyboard-resizable divider." },
     { "name": "code", "category": "native", "since": "1.15", "sig": "(props: UiCodeProps) -> UiNode", "props": "UiCodeProps", "doc": "An inline syntax-highlighted code snippet without requiring a workspace file.", "native": { "engine": "Code view syntax highlighter", "native": "Tokenizing, theme color mapping, line numbers and optional wrapping", "js": "Code text, language, wrapping and display limits" } },
+    { "name": "selectableDiff", "category": "native", "sig": "(props: UiSelectableDiffProps, children: { UiNode }?) -> UiNode", "props": "UiSelectableDiffProps", "doc": "Selectable highlighted unified diff with inline child slots.", "native": { "engine": "Code view", "native": "Selection, syntax, gutters and scrolling", "js": "Rows, annotations and actions" } },
     { "name": "thread", "category": "native", "sig": "(props: UiThreadProps) -> UiNode", "props": "UiThreadProps", "doc": "A scrollable thread of user and assistant messages.", "native": { "engine": "Session view", "native": "Message layout and Markdown", "js": "Messages and identity" } },
     { "name": "threadComposer", "category": "native", "sig": "(props: UiThreadComposerProps) -> UiNode", "props": "UiThreadComposerProps", "doc": "A composer independent of the current session.", "native": { "engine": "Session view", "native": "Editing, layout and submit control", "js": "Draft ownership and submission" } },
     { "name": "markdown", "category": "native", "sig": "(props: UiMarkdownProps) -> UiNode", "props": "UiMarkdownProps", "doc": "Markdown, as the timeline draws a reply.", "native": { "engine": "Markdown renderer with Mermaid diagrams", "native": "Parsing and AST caching, paragraph shaping, code fences, Mermaid layout", "js": "What to show, streaming state, highlights" } },

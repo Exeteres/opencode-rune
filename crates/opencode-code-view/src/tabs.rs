@@ -23,12 +23,11 @@ pub fn visual_columns(line: &str) -> u32 {
     col
 }
 
-fn expand_line_tabs(line: &str) -> (String, TabStops) {
+fn expand_line_tabs(line: &str, tab: usize) -> (String, TabStops) {
     let mut out = String::with_capacity(line.len() + 8);
     let mut stops = TabStops::new();
     let mut extra = 0usize;
     let mut col = 0usize;
-    let tab = TAB as usize;
     for (byte_i, ch) in line.char_indices() {
         if ch == '\t' {
             let n = tab - (col % tab);
@@ -60,10 +59,15 @@ fn expand_line_tabs(line: &str) -> (String, TabStops) {
 /// [`INLINE_TAB_STOPS`] tabs, and `O(log(T + 1))` per endpoint. See [`map_offset`] for the
 /// exact endpoint semantics, which match the former dense table byte for byte.
 pub fn expand_tabs(line: &str, spans: Vec<Span>) -> (String, Vec<Span>) {
+    expand_tabs_at(line, spans, TAB as usize)
+}
+
+/// Expand tabs while preserving styled source ranges at the requested tab interval.
+pub fn expand_tabs_at(line: &str, spans: Vec<Span>, tab: usize) -> (String, Vec<Span>) {
     if !line.contains('\t') {
         return (line.to_owned(), spans);
     }
-    let (out, stops) = expand_line_tabs(line);
+    let (out, stops) = expand_line_tabs(line, tab.max(1));
     let stops = stops.as_slice();
     let shifted = spans
         .into_iter()
@@ -89,7 +93,7 @@ pub fn expand_tabs_color_cow<'a>(
     if !line.contains('\t') {
         return (std::borrow::Cow::Borrowed(line), spans);
     }
-    let (out, stops) = expand_line_tabs(line);
+    let (out, stops) = expand_line_tabs(line, TAB as usize);
     let stops = stops.as_slice();
     let shifted = spans
         .into_iter()

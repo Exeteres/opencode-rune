@@ -21,8 +21,16 @@ pub struct UiEvent {
     pub key: Option<String>,
     /// A `hover` event: true as the pointer enters, false as it leaves.
     pub entered: Option<bool>,
-    /// A `submit` event: the field's text.
+    /// Submitted text or selected diff slices joined by newlines.
     pub text: Option<String>,
+    /// The complete thread draft file list after a change or on submit.
+    #[serde(default, deserialize_with = "crate::lenient::opt_seq")]
+    pub attachments: Option<Vec<UiThreadAttachment>>,
+    /// Why a thread attachment could not be added.
+    pub error: Option<String>,
+    /// Nonempty selected ranges in display order for `ui.selectableDiff`.
+    #[serde(default, deserialize_with = "crate::lenient::opt_seq")]
+    pub segments: Option<Vec<UiDiffSegment>>,
     /// A `change` event: the new state.
     pub checked: Option<bool>,
     /// A `select` event: the picked path.
@@ -92,7 +100,7 @@ pub struct UiEvent {
     /// Normalized vertical fraction in `[0, 1]` for `onScroll` and `onDrag`.
     pub fy: Option<f64>,
 }
-impl_record!(UiEvent, ["kind", "key", "entered", "text", "checked", "path", "value", "first", "last", "shift", "alt", "mod", "x", "y", "nx", "ny", "width", "height", "button", "buttons", "inside", "ctrl", "meta", "dx", "dy", "precise", "keyName", "data", "group", "placement", "size", "cancelled", "href", "phase", "maxX", "maxY", "fx", "fy"], [], []);
+impl_record!(UiEvent, ["kind", "key", "entered", "text", "attachments", "error", "segments", "checked", "path", "value", "first", "last", "shift", "alt", "mod", "x", "y", "nx", "ny", "width", "height", "button", "buttons", "inside", "ctrl", "meta", "dx", "dy", "precise", "keyName", "data", "group", "placement", "size", "cancelled", "href", "phase", "maxX", "maxY", "fx", "fy"], [], []);
 
 /// Offsets from the parent's edges for an out-of-flow node. Give one or two per axis.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -135,10 +143,43 @@ pub struct UiSelectOption {
 }
 impl_record!(UiSelectOption, ["value", "label"], [], []);
 
+/// A half-open range in one original row, in UTF-16 code units.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UiDiffSegment {
+    /// Original row index.
+    pub row: i64,
+    /// Inclusive offset.
+    pub start: i64,
+    /// Exclusive offset.
+    pub end: i64,
+}
+impl_record!(UiDiffSegment, ["row", "start", "end"], [], []);
+
+/// An inline file, at most 5 MiB before encoding.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UiThreadAttachment {
+    /// Stable file identity.
+    pub id: String,
+    /// Display filename.
+    pub name: String,
+    /// Media type.
+    pub mime: String,
+    /// Inline data URL with standard padded base64.
+    pub data_url: String,
+}
+impl_record!(UiThreadAttachment, ["id", "name", "mime", "dataUrl"], [], []);
+
 /// One message in a thread.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UiThreadMessage {
+    /// Inline images and files.
+    #[serde(default, deserialize_with = "crate::lenient::opt_seq")]
+    pub attachments: Option<Vec<UiThreadAttachment>>,
+    /// Optional author and origin label above this message.
+    pub byline: Option<String>,
     /// Stable identifier within this thread.
     pub id: String,
     /// The message author.
@@ -146,7 +187,7 @@ pub struct UiThreadMessage {
     /// The message body.
     pub text: String,
 }
-impl_record!(UiThreadMessage, ["id", "role", "text"], [], []);
+impl_record!(UiThreadMessage, ["attachments", "byline", "id", "role", "text"], [], []);
 
 /// The panels' shared file sidebar.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -1085,18 +1126,3 @@ pub struct QrCode {
     pub icon: String,
 }
 impl_record!(QrCode, ["size", "modules", "icon"], [], []);
-
-/// Where an image stands, from `Images.State`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ImageState {
-    /// Loading, loaded or failed.
-    pub status: ImageStatus,
-    /// Its width in pixels, once loaded.
-    pub width: Option<f64>,
-    /// Its height in pixels, once loaded.
-    pub height: Option<f64>,
-    /// Why it failed.
-    pub error: Option<String>,
-}
-impl_record!(ImageState, ["status", "width", "height", "error"], [], []);

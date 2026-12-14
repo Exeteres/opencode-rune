@@ -96,11 +96,22 @@ pub fn trigger<S: PickerHost>(s: &S, p: &Pal, kind: Kind, label: &str, color: Co
 /// It opens a dialog rather than a menu, so it never shows as pressed (`composer.tsx:106-111`).
 /// ⌘⇧K › Composer chrome can lead it with the provider's glyph ([`provider_box`]) and name the
 /// model another way; at their defaults it is Desktop's chip.
+pub fn toolbar_choice<S: PickerHost>(s: &S, p: &Pal, key: &str, title: &str) -> El {
+    let (look, path) = chrome(s.knobs());
+    let body = model_name(p, title, look, path);
+    crate::composer::ghost_with(p, key, body, true, false).shrink().min_w(0.0)
+}
+
+fn model_name(p: &Pal, model: &str, look: Look, path: u8) -> El {
+    let font = if look == Look::None && path == 0 { BUTTON } else { NAME };
+    text(model.to_owned()).key("model-name").font(font).color(p.muted).shrink().truncate_fade()
+}
+
 pub fn model_trigger<S: PickerHost>(s: &S, p: &Pal, m: &ModelRef, provider: Option<&str>, model: &str, badge: Option<(&str, bool)>, chevron: bool) -> El {
     let (look, path) = chrome(s.knobs());
     // Names drop `tnum` once the chrome is tuned: it widened the hyphen in names like `GPT-5`.
     let font = if look == Look::None && path == 0 { BUTTON } else { NAME };
-    let name = text(model.to_owned()).key("model-name").font(font).color(p.muted).shrink().truncate_fade();
+    let name = model_name(p, model, look, path);
     let maker = |words: &str| text(words.to_owned()).key("model-provider").font(font).color(p.faint).shrink().truncate_fade();
     let label = row().key("model-label").shrink().min_w(0.0).center_y();
     let label = match (path, provider) {

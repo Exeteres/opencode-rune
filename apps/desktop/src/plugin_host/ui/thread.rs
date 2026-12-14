@@ -5,7 +5,9 @@ use rune::{El, TextEdit, Tx, col, row};
 use rune_psychoscript::{Data, NodeArgs};
 use session_view::{composer, fold::Fold, scroller, style, timeline};
 
-use super::{editors, nodes, panels};
+pub(crate) mod files;
+pub(crate) mod picker;
+use super::{editors, panels};
 use crate::App;
 use crate::palette::pal;
 use crate::plugin_host::{cx, input_changed};
@@ -36,7 +38,15 @@ pub(super) fn messages(a: &mut NodeArgs) -> Result<El, String> {
                     .child(row().w_full().child(timeline::tail::thread_copy(app, p, &id, body.to_owned()))),
                 _ => return Err("Unexpected thread message role".to_owned()),
             };
-            rows = rows.child(col().key(id).pt(gap).w_full().child(content));
+            let files = files::files(message.get("attachments"));
+            let media = (!files.is_empty()).then(|| timeline::attachments::inline_files(app, p, &id, files.into(), user(i)));
+            let show = media.is_none() || !body.is_empty();
+            let byline = message.get("byline").as_str().map(|label| {
+                let line = row().w_full();
+                (if user(i) { line.justify_end() } else { line })
+                    .child(rune::text(label.to_owned()).font(style::UI).color(p.muted).truncate())
+            });
+            rows = rows.child(col().key(id).pt(gap).w_full().gap(8.0).children(byline).children(media).children(show.then_some(content)));
         }
         let column = row().w_full().center().px(style::sides() / 2.0).child(rows);
         Ok(scroller::scroller(format!("thread-scroll-{scope}")).stick_bottom()
@@ -48,21 +58,51 @@ pub(super) fn composer(a: &mut NodeArgs, app: &App, edit: &TextEdit, plugin: Str
     let p = &pal(a.dark());
     let scope = format!("thread-editor-{plugin}-{index}");
     let disabled = in_aux || a.flag("disabled");
-    let live = !disabled && !edit.text.trim().is_empty();
+    let items = match a.data("attachments") { Some(Data::List(items)) => items, _ => Vec::new() };
+    let pending = files::busy(app, &scope);
+    let draft = files::Draft { scope: scope.clone(), items: std::rc::Rc::new(items), change: a.press_later("onAttachmentsChange").filter(|_| !disabled) };
+    let live = !disabled && !pending && (!edit.text.trim().is_empty() || !draft.items.is_empty());
     let placeholder = a.string("placeholder").unwrap_or_default().to_owned();
     let mut input = composer::thread_prompt(app, p, edit, placeholder).key(scope.clone()).read_only(disabled);
     let cb = a.press_later("onSubmit");
+    let dismiss = a.press_later("onDismiss");
+    let handled = std::rc::Rc::new(std::cell::Cell::new(false));
+    if dismiss.is_some() { input = input.max_len(8000).min_h(72.0); }
     let submit = {
+        let handled = handled.clone();
+        let files = draft.items.clone();
         let plugin = plugin.clone();
         move |app: &mut App, tx: &mut Tx| {
-            if !disabled && !tx.key_repeat() && !editors::is_composing(app, &plugin, index)
-                && !editors::text_in(app, &plugin, index).trim().is_empty()
+            let text = editors::text_in(app, &plugin, index);
+            if !disabled && !pending && !tx.key_repeat() && !editors::is_composing(app, &plugin, index)
+                && (!text.trim().is_empty() || !files.is_empty())
             {
-                nodes::fire_submit(app, &plugin, index, cb.as_ref(), tx);
+                handled.set(true);
+                crate::plugin_host::submitted(app, &plugin, index, tx);
+                if let Some(cb) = &cb {
+                    cb.run(app, tx, vec![("text", Data::String(text)), ("attachments", Data::List(files.as_ref().clone()))]);
+                }
             }
         }
     };
     if !disabled {
+        let send = submit.clone();
+        let escape = dismiss.clone();
+        let handled = handled.clone();
+        let owner = plugin.clone();
+        input = input.on_input_key(move |app: &mut App, ev, tx| {
+            if editors::is_composing(app, &owner, index) { return false; }
+            if ev.key == rune::Key::Enter && (ev.mods.cmd || ev.mods.ctrl) {
+                send(app, tx);
+                return true;
+            }
+            if ev.key == rune::Key::Escape && let Some(cb) = &escape {
+                handled.set(true);
+                cb.run(app, tx, Vec::new());
+                return true;
+            }
+            false
+        });
         let owner = plugin.clone();
         let changed = plugin.clone();
         input = input.on_edit(move |app: &mut App| {
@@ -71,9 +111,32 @@ pub(super) fn composer(a: &mut NodeArgs, app: &App, edit: &TextEdit, plugin: Str
         }).on_input_change(move |app: &mut App, tx: &mut Tx| input_changed(app, &changed, index, tx))
             .on_submit(submit.clone());
     }
-    let card = composer::thread_card(app, p, &scope, input, live, submit);
-    let dock = row().w_full().center().px(style::sides() / 2.0 - style::DOCK_SIDE);
+    let controls = composer::ThreadControls {
+        inline: dismiss.is_some(),
+        input: draft.clone().paste(input), chips: draft.strip(app, p, &scope), attach: draft.button(p),
+        selector: picker::trigger(app, p, a, &scope).filter(|_| !in_aux),
+    };
+    let card = draft.drops(composer::thread_card(app, p, &scope, controls, live, submit));
+    let mut dock = row().w_full().center();
+    if dismiss.is_none() { dock = dock.px(style::sides() / 2.0 - style::DOCK_SIDE); }
     if disabled { return dock.child(card); }
+    if edit.focused {
+        let target = scope.clone();
+        let owner = plugin.clone();
+        dock = dock.child(rune::el().absolute(0.0, 0.0).key("editor-focus").on_mount(move |app: &mut App, tx| {
+            if tx.focused() != Some(&target) {
+                editors::note_side_field(app, &owner);
+                tx.focus(&target, false);
+            }
+        }));
+    }
+    if let Some(cb) = dismiss {
+        dock = dock.on_focus_within_change(move |app: &mut App, inside, tx| {
+            if !inside && !handled.replace(true) && app.kernel.slots.get(&picker::PICKER).is_none() {
+                cb.run(app, tx, Vec::new());
+            }
+        });
+    }
     dock.child(card.preserve_focus_on_press(true).press_on_down().on_press(move |app: &mut App, tx: &mut Tx| {
         editors::note_side_field(app, &plugin);
         let editor = editors::get_mut(app, &plugin, index);

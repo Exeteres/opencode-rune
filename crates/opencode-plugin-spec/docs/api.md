@@ -797,6 +797,7 @@ OS-backed encrypted secret storage (macOS Keychain, Windows Credential Manager, 
 | `ui.dropZone(props: UiDropZoneProps, children?: UiNode[]) => UiNode` | control | [`UiDropZoneProps`](#uidropzoneprops) | Drop target accepting items from `ui.dragItem` sources in the same `group`, with before/inside/after placement. Since 1.15. |
 | `ui.splitPane(props: UiSplitPaneProps, children: UiNode[]) => UiNode` | layout | [`UiSplitPaneProps`](#uisplitpaneprops) | Two panes separated by a pointer- and keyboard-resizable divider. Since 1.15. |
 | `ui.code(props: UiCodeProps) => UiNode` | native | [`UiCodeProps`](#uicodeprops) | An inline syntax-highlighted code snippet without requiring a workspace file. Since 1.15. |
+| `ui.selectableDiff(props: UiSelectableDiffProps, children?: UiNode[]) => UiNode` | native | [`UiSelectableDiffProps`](#uiselectablediffprops) | Selectable highlighted unified diff with inline child slots. |
 | `ui.thread(props: UiThreadProps) => UiNode` | native | [`UiThreadProps`](#uithreadprops) | A scrollable thread of user and assistant messages. |
 | `ui.threadComposer(props: UiThreadComposerProps) => UiNode` | native | [`UiThreadComposerProps`](#uithreadcomposerprops) | A composer independent of the current session. |
 | `ui.markdown(props: UiMarkdownProps) => UiNode` | native | [`UiMarkdownProps`](#uimarkdownprops) | Markdown, as the timeline draws a reply. |
@@ -822,6 +823,7 @@ Heavy engines stay native in the host. JavaScript plugins compose them as opaque
 | Node | Engine | Stays native | Moves to JS |
 |---|---|---|---|
 | `ui.code` | Code view syntax highlighter | Tokenizing, theme color mapping, line numbers and optional wrapping | Code text, language, wrapping and display limits |
+| `ui.selectableDiff` | Code view | Selection, syntax, gutters and scrolling | Rows, annotations and actions |
 | `ui.thread` | Session view | Message layout and Markdown | Messages and identity |
 | `ui.threadComposer` | Session view | Editing, layout and submit control | Draft ownership and submission |
 | `ui.markdown` | Markdown renderer with Mermaid diagrams | Parsing and AST caching, paragraph shaping, code fences, Mermaid layout | What to show, streaming state, highlights |
@@ -1563,6 +1565,29 @@ Which modal overlay layer a plugin dialog sits in.
 | `"standard"` | Standard modal dialog layer, beneath elevated system recovery and server dialogs. Since 1.5. |
 | `"elevated"` | Elevated modal dialog layer, above standard dialogs and recovery prompts. The default. Since 1.5. |
 
+### DiffRowKind
+
+A unified diff row.
+
+| Value | Meaning |
+|---|---|
+| `"add"` | Added source. |
+| `"delete"` | Deleted source. |
+| `"context"` | Unchanged source. |
+| `"hunk"` | Hunk header. |
+| `"meta"` | Other visible metadata. |
+
+### DiffHighlightKind
+
+A persistent annotation style.
+
+| Value | Meaning |
+|---|---|
+| `"draft"` | In progress. |
+| `"selected"` | Selected annotation. |
+| `"open"` | Open annotation. |
+| `"resolved"` | Resolved annotation. |
+
 ### ThreadRole
 
 The author of a thread message.
@@ -1963,7 +1988,10 @@ What a handler receives.
 | `kind` | `UiEventKind` | What happened. |
 | `key` | `string \| undefined` | The `key` of the element the event came from. |
 | `entered` | `boolean \| undefined` | A `hover` event: true as the pointer enters, false as it leaves. |
-| `text` | `string \| undefined` | A `submit` event: the field's text. |
+| `text` | `string \| undefined` | Submitted text or selected diff slices joined by newlines. |
+| `attachments` | `UiThreadAttachment[] \| undefined` | The complete thread draft file list after a change or on submit. |
+| `error` | `string \| undefined` | Why a thread attachment could not be added. |
+| `segments` | `UiDiffSegment[] \| undefined` | Nonempty selected ranges in display order for `ui.selectableDiff`. |
 | `checked` | `boolean \| undefined` | A `change` event: the new state. |
 | `path` | `string \| undefined` | A `select` event: the picked path. |
 | `value` | `string \| undefined` | A `change` event of `ui.segmented`: the picked item's id. |
@@ -2730,12 +2758,100 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 | `lineNumbers` | `boolean \| undefined` | Shows a line-number gutter beside each line. Defaults to false. Since 1.15. |
 | `maxLines` | `number \| undefined` | Caps visible viewport height to this many lines (scrolling when content exceeds it). Since 1.15. |
 
+### UiDiffSegment
+
+A half-open range in one original row, in UTF-16 code units.
+
+| Field | Type | Description |
+|---|---|---|
+| `row` | `number` | Original row index. |
+| `start` | `number` | Inclusive offset. |
+| `end` | `number` | Exclusive offset. |
+
+### UiDiffHighlight
+
+A persistent range.
+
+Also takes every field of [`UiDiffSegment`](#uidiffsegment).
+
+| Field | Type | Description |
+|---|---|---|
+| `kind` | `DiffHighlightKind` | Annotation style. |
+| `group` | `string \| undefined` | Distinguishes separate multiline selections of the same kind. |
+
+### UiSelectableDiffRow
+
+A visible line. Use stable keys when inserting context.
+
+| Field | Type | Description |
+|---|---|---|
+| `key` | `string` | Unique source identity, independent of display order. |
+| `row` | `number` | Unique original row index. |
+| `kind` | `DiffRowKind` | Source or metadata kind. |
+| `text` | `string` | Source without the marker, or the full metadata text. |
+| `oldLine` | `number \| undefined` | Old line number. |
+| `newLine` | `number \| undefined` | New line number. |
+| `before` | `number \| undefined` | Zero-based child index to insert before this row. |
+| `after` | `number \| undefined` | Zero-based child index to insert after this row. |
+
+### UiSelectableDiffProps
+
+A unified diff with inline children indexed by the rows. Use a distinct key per document.
+
+Also takes every field of [`UiLayoutProps`](#uilayoutprops).
+
+| Field | Type | Description |
+|---|---|---|
+| `path` | `string` | Filename for syntax highlighting. |
+| `rows` | `UiSelectableDiffRow[]` | Visible rows in display order. |
+| `highlights` | `UiDiffHighlight[] \| undefined` | Persistent highlights, including after focus moves to an inline editor. |
+| `revealRow` | `number \| undefined` | Center this row and reveal its trailing content on navigation. Defaults to the last selected highlight. |
+| `revealKey` | `string \| undefined` | Change to repeat a jump to the same row. |
+| `onSelect` | `UiHandler \| undefined` | Receives event.segments and event.text on a nonempty selection. Insert an inline action after the last segment's row. |
+
+### UiThreadAttachment
+
+An inline file, at most 5 MiB before encoding.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | `string` | Stable file identity. |
+| `name` | `string` | Display filename. |
+| `mime` | `string` | Media type. |
+| `dataUrl` | `string` | Inline data URL with standard padded base64. |
+
+### UiThreadChoice
+
+A toolbar option.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | `string` | Opaque unique value. |
+| `label` | `string` | Displayed name. |
+| `group` | `string \| undefined` | Section heading. |
+| `search` | `string \| undefined` | Additional searchable terms. |
+| `disabled` | `boolean \| undefined` | Unavailable choice. |
+
+### UiThreadSelector
+
+Searchable picker inside the composer toolbar.
+
+| Field | Type | Description |
+|---|---|---|
+| `label` | `string` | Accessible title. |
+| `placeholder` | `string \| undefined` | Prompt when no choice is selected. |
+| `value` | `string \| undefined` | Current option id. |
+| `disabled` | `boolean \| undefined` | Disables the trigger independently of the editor. |
+| `options` | `UiThreadChoice[]` | Options in display order. |
+
 ### UiThreadMessage
 
 One message in a thread.
 
 | Field | Type | Description |
 |---|---|---|
+| `attachments` | `UiThreadAttachment[] \| undefined` | Inline images and files. |
+| `byline` | `string \| undefined` | Optional author and origin label above this message. |
 | `id` | `string` | Stable identifier within this thread. |
 | `role` | `ThreadRole` | The message author. |
 | `text` | `string` | The message body. |
@@ -2758,10 +2874,15 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 
 | Field | Type | Description |
 |---|---|---|
+| `selector` | `UiThreadSelector \| undefined` | Optional toolbar picker. |
+| `onSelect` | `UiHandler \| undefined` | Receives the chosen id as event.value. |
+| `attachments` | `UiThreadAttachment[] \| undefined` | Controlled draft files. Clear alongside the editor after accepting a submission. |
+| `onAttachmentsChange` | `UiHandler \| undefined` | Enables native file input. Store event.attachments per draft and display event.error if present. |
 | `editor` | `Editor` | A plugin-owned draft created with `ctx.CreateEditor`. |
 | `placeholder` | `string \| undefined` | Shows when empty. |
 | `disabled` | `boolean \| undefined` | Blocks editing and submission. |
-| `onSubmit` | `UiHandler` | Receives `event.text`. Clear the editor after accepting the submission. |
+| `onDismiss` | `UiHandler \| undefined` | Dismiss an idle inline draft on Escape or focus leaving the composer. |
+| `onSubmit` | `UiHandler` | Receives `event.text` and `event.attachments`. Clear both after accepting the submission. |
 
 ### UiMarkdownProps
 

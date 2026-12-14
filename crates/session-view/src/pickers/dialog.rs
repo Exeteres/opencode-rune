@@ -50,34 +50,40 @@ pub(super) fn favorite_star(p: &Pal) -> El {
 
 /// The scrim, the dialog and the lit model's flyout, while the model picker is open.
 pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
+    let scrim = picker_layer(p, dialog(s, p), |s: &mut S, tx| {
+        if s.pickers().header_menu.is_open() {
+            workspace::dispatch_header_menu(s, workspace::HeaderMenuEvent::Close, tx);
+        } else {
+            s.close_picker(true);
+        }
+    }, |s: &mut S, _| s.close_picker(true));
+    let mut out = vec![hover::watch::<S>(scrim)];
+    out.extend(flyout::view(s, p));
+    out
+}
+
+pub fn picker_layer<S: 'static>(p: &Pal, content: El, escape: impl Fn(&mut S, &mut Tx) + 'static, outside: impl Fn(&mut S, &mut Tx) + 'static) -> El {
     // A press on the scrim closes it and hands focus back to the composer, as Desktop's picker
     // does on an outside click.
-    let scrim = col().key("picker-model-scrim").absolute(0.0, 0.0).w_full().h_full().px(16.0).py(48.0).center()
+    col().key("picker-model-scrim").absolute(0.0, 0.0).w_full().h_full().px(16.0).py(48.0).center()
         .fill(p.scrim)
         .transition(Transition::none())
         .focusable(false)
-        .on_press(|s: &mut S, tx: &mut Tx| {
+        .on_press(move |s: &mut S, tx: &mut Tx| {
             tx.instant();
-            s.close_picker(true);
+            outside(s, tx);
         })
         // Desktop's dialog: Tab cycles its search, Connect and Manage; Escape or a press outside
         // closes it and the composer takes the keys back. The modal is the scrim rather than the
         // dialog, as Desktop's overlay holds both, so the pointer over the scrim still reaches the
         // flyout's watch (`hover::watch`) and the flyout drawn after it.
         .escape_band(rune::EscapeBand::MODAL)
-        .modal_tx(true, |s: &mut S, tx: &mut Tx| {
+        .modal_tx(true, move |s: &mut S, tx: &mut Tx| {
             tx.instant();
-            if s.pickers().header_menu.is_open() {
-                workspace::dispatch_header_menu(s, workspace::HeaderMenuEvent::Close, tx);
-            } else {
-                s.close_picker(true);
-            }
+            escape(s, tx);
         })
         // The size's box holds the fitting dialog at its top; the room under it is the scrim's.
-        .child(col().key("picker-model-box").w_full().max_w(SIZE.width(f32::INFINITY)).h(SIZE.height(f32::INFINITY)).shrink().min_h(0.0).child(dialog(s, p)));
-    let mut out = vec![hover::watch::<S>(scrim)];
-    out.extend(flyout::view(s, p));
-    out
+        .child(col().key("picker-model-box").w_full().max_w(SIZE.width(f32::INFINITY)).h(SIZE.height(f32::INFINITY)).shrink().min_h(0.0).child(content))
 }
 
 fn dialog<S: PickerHost>(s: &S, p: &Pal) -> El {
@@ -91,10 +97,15 @@ fn dialog<S: PickerHost>(s: &S, p: &Pal) -> El {
         .on_input_change(|s: &mut S, _: &mut Tx| s.pickers_mut().query_changed())
         .on_input_key(|s: &mut S, ev, tx| s.picker_key(ev, tx) || s.picker_search_key(ev, tx));
     let trailing: Vec<El> = s.picker_model_actions().into_iter().map(|a| model_action::<S>(p, a)).collect();
+    picker_card::<S>(p, opencode_i18n::t!("dialog.model.select.title"), field, trailing, list(s, p))
+        .on_key(|s: &mut S, ev, tx| workspace::header_menu_key(s, ev, tx))
+}
+
+pub fn picker_card<S: 'static>(p: &Pal, label: &str, field: El, trailing: Vec<El>, options: El) -> El {
     col()
         .key("picker-model")
         .role("dialog")
-        .label_static(opencode_i18n::t!("dialog.model.select.title"))
+        .label(label.to_owned())
         .w_full()
         .shrink()
         .min_h(0.0)
@@ -106,7 +117,6 @@ fn dialog<S: PickerHost>(s: &S, p: &Pal) -> El {
         .instant_changes()
         // Presses on its own space stay in it, off the scrim.
         .on_press(|_: &mut S| {})
-        .on_key(|s: &mut S, ev, tx| workspace::header_menu_key(s, ev, tx))
         .child(
             col()
                 .w_full()
@@ -114,7 +124,7 @@ fn dialog<S: PickerHost>(s: &S, p: &Pal) -> El {
                 .min_h(0.0)
                 .clip_rounded(LIST.radius())
                 .child(pop::search_row(p, "picker-search-row", field, trailing))
-                .child(list(s, p)),
+                .child(options),
         )
 }
 
@@ -276,9 +286,21 @@ fn model_row<S: PickerHost>(s: &S, p: &Pal, item: &Item, inputs: ModelRowInputs)
     if let Some((label, _)) = budget.as_ref() {
         desc_parts.push(label.as_str());
     }
-    let mut r = row()
+    let mut r = picker_option(p, &item.label, selected, words)
+        .on_press(move |s: &mut S, tx: &mut Tx| s.choose_picker_tx(&pick, tx))
+        .children((!lit).then_some(budget.as_ref()).flatten().map(|(label, reached)|
+            text(label.clone()).font(UI).color(if *reached { p.v2.danger.fg } else { p.faint })))
+        .children(variant);
+    if !desc_parts.is_empty() {
+        r = r.description(desc_parts.join(", "));
+    }
+    hover::row::<S>(r, &key).children(flyout::anchor(s, &key))
+}
+
+pub fn picker_option(p: &Pal, label: &str, selected: bool, words: El) -> El {
+    row()
         .role("option")
-        .label(item.label.clone())
+        .label(label.to_owned())
         .checked(selected)
         .transition(Transition::none())
         .h(LIST.row_h)
@@ -288,24 +310,14 @@ fn model_row<S: PickerHost>(s: &S, p: &Pal, item: &Item, inputs: ModelRowInputs)
         .gap(LIST.gap)
         .center_y()
         .radius(LIST.row_radius)
-        .on_press(move |s: &mut S, tx: &mut Tx| s.choose_picker_tx(&pick, tx))
         .child(row().key("check").size(pop::SLOT, pop::SLOT).center().children(selected.then(|| icon(&ic::CHECK, pop::SLOT).color(p.icon))))
         .child(words)
-        .children((!lit).then_some(budget.as_ref()).flatten().map(|(label, reached)|
-            text(label.clone()).font(UI).color(if *reached { p.v2.danger.fg } else { p.faint })))
-        .children(variant);
-    if !desc_parts.is_empty() {
-        r = r.description(desc_parts.join(", "));
-    }
-    // The pointer on it, and its hover change (not `on_hover`: its commit would animate the
-    // highlight from row to row), are the flyout's (`hover::row`).
-    hover::row::<S>(r, &key).children(flyout::anchor(s, &key))
 }
 
 /// Where the query first shows in a model's name, ignoring case: the one stretch Desktop's
 /// `SearchHighlight` marks (`search-list.tsx:385-411`). None when it isn't there as typed, or
 /// when lowercasing moves the name's offsets.
-fn search_match(name: &str, query: &str) -> Option<std::ops::Range<usize>> {
+pub fn search_match(name: &str, query: &str) -> Option<std::ops::Range<usize>> {
     let query = query.trim();
     // All-ASCII fast path: `to_lowercase` is `to_ascii_lowercase` there, so an in-place ASCII
     // case-insensitive scan finds the same first stretch without lowercasing two `String`s per row.

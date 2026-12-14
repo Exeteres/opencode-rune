@@ -240,6 +240,12 @@ type SplitDirection = "horizontal" | "vertical";
 /** Which modal overlay layer a plugin dialog sits in. */
 type DialogLayer = "standard" | "elevated";
 
+/** A unified diff row. */
+type DiffRowKind = "add" | "delete" | "context" | "hunk" | "meta";
+
+/** A persistent annotation style. */
+type DiffHighlightKind = "draft" | "selected" | "open" | "resolved";
+
 /** The author of a thread message. */
 type ThreadRole = "user" | "assistant";
 
@@ -441,8 +447,14 @@ interface UiEvent {
     key?: string;
     /** A `hover` event: true as the pointer enters, false as it leaves. */
     entered?: boolean;
-    /** A `submit` event: the field's text. */
+    /** Submitted text or selected diff slices joined by newlines. */
     text?: string;
+    /** The complete thread draft file list after a change or on submit. */
+    attachments?: UiThreadAttachment[];
+    /** Why a thread attachment could not be added. */
+    error?: string;
+    /** Nonempty selected ranges in display order for `ui.selectableDiff`. */
+    segments?: UiDiffSegment[];
     /** A `change` event: the new state. */
     checked?: boolean;
     /** A `select` event: the picked path. */
@@ -4788,8 +4800,182 @@ interface UiCodeProps {
     maxLines?: number;
 }
 
+/** A half-open range in one original row, in UTF-16 code units. */
+interface UiDiffSegment {
+    /** Original row index. */
+    row: number;
+    /** Inclusive offset. */
+    start: number;
+    /** Exclusive offset. */
+    end: number;
+}
+
+/** A persistent range. */
+interface UiDiffHighlight {
+    /** Original row index. */
+    row: number;
+    /** Inclusive offset. */
+    start: number;
+    /** Exclusive offset. */
+    end: number;
+    /** Annotation style. */
+    kind: DiffHighlightKind;
+    /** Distinguishes separate multiline selections of the same kind. */
+    group?: string;
+}
+
+/** A visible line. Use stable keys when inserting context. */
+interface UiSelectableDiffRow {
+    /** Unique source identity, independent of display order. */
+    key: string;
+    /** Unique original row index. */
+    row: number;
+    /** Source or metadata kind. */
+    kind: DiffRowKind;
+    /** Source without the marker, or the full metadata text. */
+    text: string;
+    /** Old line number. */
+    oldLine?: number;
+    /** New line number. */
+    newLine?: number;
+    /** Zero-based child index to insert before this row. */
+    before?: number;
+    /** Zero-based child index to insert after this row. */
+    after?: number;
+}
+
+/** A unified diff with inline children indexed by the rows. Use a distinct key per document. */
+interface UiSelectableDiffProps {
+    /** Identity among siblings across renders, and the anchor key for popovers and menus. */
+    key?: string;
+    /** Width. */
+    w?: UiSize;
+    /** Height. */
+    h?: UiSize;
+    /** Minimum width. */
+    minW?: number;
+    /** Minimum height. */
+    minH?: number;
+    /** Maximum width. */
+    maxW?: number;
+    /** Maximum height. */
+    maxH?: number;
+    /** Share of a stack's free space. */
+    grow?: number;
+    /** May shrink below its content size. */
+    shrink?: boolean;
+    /** Padding on every side. */
+    pad?: number;
+    /** Left and right padding. */
+    px?: number;
+    /** Top and bottom padding. */
+    py?: number;
+    /** Top padding. */
+    pt?: number;
+    /** Right padding. */
+    pr?: number;
+    /** Bottom padding. */
+    pb?: number;
+    /** Left padding. */
+    pl?: number;
+    /** Margin on every side. */
+    m?: number;
+    /** Left and right margin. */
+    mx?: number;
+    /** Top and bottom margin. */
+    my?: number;
+    /** Top margin. */
+    mt?: number;
+    /** Right margin. */
+    mr?: number;
+    /** Bottom margin. */
+    mb?: number;
+    /** Left margin. */
+    ml?: number;
+    /** Takes the node out of flow, at these offsets from its parent's edges. */
+    pin?: UiPin;
+    /** 0 to 1. */
+    opacity?: number;
+    /** The accessibility role. */
+    role?: Role;
+    /** The accessible name. */
+    label?: string;
+    /** A tooltip. */
+    help?: string;
+    /** Where the tooltip shows. Defaults to below. */
+    helpSide?: Side;
+    /**
+     * Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+     * @since 1.7
+     */
+    helpOpen?: boolean;
+    /** Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's. */
+    dir?: "ltr" | "rtl" | "auto";
+    /**
+     * The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+     * @since 1.10
+     */
+    cursor?: "default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out";
+    /** Filename for syntax highlighting. */
+    path: string;
+    /** Visible rows in display order. */
+    rows: UiSelectableDiffRow[];
+    /** Persistent highlights, including after focus moves to an inline editor. */
+    highlights?: UiDiffHighlight[];
+    /** Center this row and reveal its trailing content on navigation. Defaults to the last selected highlight. */
+    revealRow?: number;
+    /** Change to repeat a jump to the same row. */
+    revealKey?: string;
+    /** Receives event.segments and event.text on a nonempty selection. Insert an inline action after the last segment's row. */
+    onSelect?: UiHandler;
+}
+
+/** An inline file, at most 5 MiB before encoding. */
+interface UiThreadAttachment {
+    /** Stable file identity. */
+    id: string;
+    /** Display filename. */
+    name: string;
+    /** Media type. */
+    mime: string;
+    /** Inline data URL with standard padded base64. */
+    dataUrl: string;
+}
+
+/** A toolbar option. */
+interface UiThreadChoice {
+    /** Opaque unique value. */
+    id: string;
+    /** Displayed name. */
+    label: string;
+    /** Section heading. */
+    group?: string;
+    /** Additional searchable terms. */
+    search?: string;
+    /** Unavailable choice. */
+    disabled?: boolean;
+}
+
+/** Searchable picker inside the composer toolbar. */
+interface UiThreadSelector {
+    /** Accessible title. */
+    label: string;
+    /** Prompt when no choice is selected. */
+    placeholder?: string;
+    /** Current option id. */
+    value?: string;
+    /** Disables the trigger independently of the editor. */
+    disabled?: boolean;
+    /** Options in display order. */
+    options: UiThreadChoice[];
+}
+
 /** One message in a thread. */
 interface UiThreadMessage {
+    /** Inline images and files. */
+    attachments?: UiThreadAttachment[];
+    /** Optional author and origin label above this message. */
+    byline?: string;
     /** Stable identifier within this thread. */
     id: string;
     /** The message author. */
@@ -4946,13 +5132,23 @@ interface UiThreadComposerProps {
      * @since 1.10
      */
     cursor?: "default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out";
+    /** Optional toolbar picker. */
+    selector?: UiThreadSelector;
+    /** Receives the chosen id as event.value. */
+    onSelect?: UiHandler;
+    /** Controlled draft files. Clear alongside the editor after accepting a submission. */
+    attachments?: UiThreadAttachment[];
+    /** Enables native file input. Store event.attachments per draft and display event.error if present. */
+    onAttachmentsChange?: UiHandler;
     /** A plugin-owned draft created with `ctx.CreateEditor`. */
     editor: Editor;
     /** Shows when empty. */
     placeholder?: string;
     /** Blocks editing and submission. */
     disabled?: boolean;
-    /** Receives `event.text`. Clear the editor after accepting the submission. */
+    /** Dismiss an idle inline draft on Escape or focus leaving the composer. */
+    onDismiss?: UiHandler;
+    /** Receives `event.text` and `event.attachments`. Clear both after accepting the submission. */
     onSubmit: UiHandler;
 }
 
@@ -11719,6 +11915,8 @@ interface UiLibrary {
      * @since 1.15
      */
     code(props: UiCodeProps): UiNode;
+    /** Selectable highlighted unified diff with inline child slots. Native: the host renders it. */
+    selectableDiff(props: UiSelectableDiffProps, children?: (UiNode | string | number | null | undefined | false)[]): UiNode;
     /** A scrollable thread of user and assistant messages. Native: the host renders it. */
     thread(props: UiThreadProps): UiNode;
     /** A composer independent of the current session. Native: the host renders it. */
@@ -11928,6 +12126,7 @@ declare namespace JSX {
         dropZone: UiDropZoneProps & { children?: Child };
         splitPane: UiSplitPaneProps & { children?: Child };
         code: Omit<UiCodeProps, "content"> & { content?: string; children?: TextChild };
+        selectableDiff: UiSelectableDiffProps & { children?: Child };
         thread: UiThreadProps;
         threadComposer: UiThreadComposerProps;
         markdown: UiMarkdownProps;
@@ -12013,6 +12212,13 @@ declare module "@opencode/ui" {
         type DropZoneProps = UiDropZoneProps;
         type SplitPaneProps = UiSplitPaneProps;
         type CodeProps = UiCodeProps;
+        type DiffSegment = UiDiffSegment;
+        type DiffHighlight = UiDiffHighlight;
+        type SelectableDiffRow = UiSelectableDiffRow;
+        type SelectableDiffProps = UiSelectableDiffProps;
+        type ThreadAttachment = UiThreadAttachment;
+        type ThreadChoice = UiThreadChoice;
+        type ThreadSelector = UiThreadSelector;
         type ThreadMessage = UiThreadMessage;
         type ThreadProps = UiThreadProps;
         type ThreadComposerProps = UiThreadComposerProps;
@@ -12090,6 +12296,13 @@ declare module "@rune/ui" {
         type DropZoneProps = UiDropZoneProps;
         type SplitPaneProps = UiSplitPaneProps;
         type CodeProps = UiCodeProps;
+        type DiffSegment = UiDiffSegment;
+        type DiffHighlight = UiDiffHighlight;
+        type SelectableDiffRow = UiSelectableDiffRow;
+        type SelectableDiffProps = UiSelectableDiffProps;
+        type ThreadAttachment = UiThreadAttachment;
+        type ThreadChoice = UiThreadChoice;
+        type ThreadSelector = UiThreadSelector;
         type ThreadMessage = UiThreadMessage;
         type ThreadProps = UiThreadProps;
         type ThreadComposerProps = UiThreadComposerProps;

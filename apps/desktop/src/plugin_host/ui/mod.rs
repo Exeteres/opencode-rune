@@ -7,7 +7,8 @@ pub(crate) mod dnd;
 pub(crate) mod editors;
 pub(crate) mod inspector;
 pub(crate) mod nodes;
-mod thread;
+pub(super) mod selectable_diff;
+pub(crate) mod thread;
 #[cfg(feature = "office")]
 mod office_nodes;
 mod overlays;

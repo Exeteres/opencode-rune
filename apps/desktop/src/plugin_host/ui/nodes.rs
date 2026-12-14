@@ -27,6 +27,7 @@ pub fn all() -> Vec<HostNode> {
         ui_nodes::node("switch", switch),
         ui_nodes::node("select", select),
         ui_nodes::node("field", field),
+        ui_nodes::node("selectableDiff", super::selectable_diff::node),
         ui_nodes::node("thread", super::thread::messages),
         ui_nodes::node("threadComposer", |a| editor_node(a, true)),
         ui_nodes::node("pill", pill),
