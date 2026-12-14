@@ -219,6 +219,9 @@ type UpdaterStage = "downloading" | "patching" | "unpacking" | "verifying";
 /** What a `UiEvent` reports. */
 type UiEventKind = "press" | "middle-press" | "hover" | "submit" | "change" | "select" | "visible-rows" | "pointer-down" | "pointer-move" | "pointer-up" | "scroll" | "key-down" | "key-up" | "drag" | "link";
 
+/** What produced a settled text selection. */
+type SelectionSource = "pointer" | "keyboard" | "programmatic";
+
 /** A pointer drag gesture's phase (`onDrag`). */
 type DragPhase = "down" | "move" | "up";
 
@@ -455,6 +458,8 @@ interface UiEvent {
     error?: string;
     /** Nonempty selected ranges in display order for `ui.selectableDiff`. */
     segments?: UiDiffSegment[];
+    /** Origin of the settled selection in `ui.selectableDiff`'s `onSelect`. */
+    selectionSource?: SelectionSource;
     /** A `change` event: the new state. */
     checked?: boolean;
     /** A `select` event: the picked path. */
@@ -4926,7 +4931,7 @@ interface UiSelectableDiffProps {
     revealRow?: number;
     /** Change to repeat a jump to the same row. */
     revealKey?: string;
-    /** Receives event.segments and event.text on a nonempty selection. Insert an inline action after the last segment's row. */
+    /** Receives event.segments, event.text and event.selectionSource on a nonempty selection. Insert an inline action after the last segment's row and focus it only for pointer selections to preserve keyboard navigation. */
     onSelect?: UiHandler;
 }
 

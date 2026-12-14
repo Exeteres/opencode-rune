@@ -31,6 +31,8 @@ pub struct UiEvent {
     /// Nonempty selected ranges in display order for `ui.selectableDiff`.
     #[serde(default, deserialize_with = "crate::lenient::opt_seq")]
     pub segments: Option<Vec<UiDiffSegment>>,
+    /// Origin of the settled selection in `ui.selectableDiff`'s `onSelect`.
+    pub selection_source: Option<SelectionSource>,
     /// A `change` event: the new state.
     pub checked: Option<bool>,
     /// A `select` event: the picked path.
@@ -100,7 +102,7 @@ pub struct UiEvent {
     /// Normalized vertical fraction in `[0, 1]` for `onScroll` and `onDrag`.
     pub fy: Option<f64>,
 }
-impl_record!(UiEvent, ["kind", "key", "entered", "text", "attachments", "error", "segments", "checked", "path", "value", "first", "last", "shift", "alt", "mod", "x", "y", "nx", "ny", "width", "height", "button", "buttons", "inside", "ctrl", "meta", "dx", "dy", "precise", "keyName", "data", "group", "placement", "size", "cancelled", "href", "phase", "maxX", "maxY", "fx", "fy"], [], []);
+impl_record!(UiEvent, ["kind", "key", "entered", "text", "attachments", "error", "segments", "selectionSource", "checked", "path", "value", "first", "last", "shift", "alt", "mod", "x", "y", "nx", "ny", "width", "height", "button", "buttons", "inside", "ctrl", "meta", "dx", "dy", "precise", "keyName", "data", "group", "placement", "size", "cancelled", "href", "phase", "maxX", "maxY", "fx", "fy"], [], []);
 
 /// Offsets from the parent's edges for an out-of-flow node. Give one or two per axis.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
