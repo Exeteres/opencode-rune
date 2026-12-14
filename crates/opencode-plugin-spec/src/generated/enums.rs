@@ -766,6 +766,18 @@ string_enum! {
 }
 
 string_enum! {
+    /// What produced a settled text selection.
+    pub enum SelectionSource {
+        /// A pointer selection settled on release.
+        Pointer = "pointer",
+        /// A key extended the selection or selected all text.
+        Keyboard = "keyboard",
+        /// The selection changed without a user selection gesture.
+        Programmatic = "programmatic",
+    }
+}
+
+string_enum! {
     /// A pointer drag gesture's phase (`onDrag`).
     pub enum DragPhase {
         /// The pointer pressed down to start the drag.

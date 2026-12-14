@@ -2,8 +2,10 @@
 //! already built elements so editor identity and callbacks stay with their plugin.
 
 use std::ops::Range;
+use std::rc::Rc;
 use opencode_code_view::{CodeLook, lang_for_path, visual_columns, expand_tabs_at};
-use rune::{Color, El, TextSelection, Tx, col, row, text};
+use opencode_plugin_spec::SelectionSource;
+use rune::{Color, El, Key, TextSelection, Tx, col, row, text};
 use rune_psychoscript::{Data, NodeArgs};
 use rustc_hash::{FxHashMap, FxHashSet};
 use session_view::scroller;
@@ -13,6 +15,11 @@ const HEIGHT: f32 = 22.0;
 
 type Edges = std::cell::RefCell<FxHashMap<String, (String, f32)>>;
 pub(crate) static EDGES: opencode_kernel::Slot<Edges> = opencode_kernel::Slot::new();
+
+// Rune coalesces selection changes until after input. Remember the gesture across
+// view rebuilds and consume it once, so reflow notifications don't inherit it.
+type SelectionInput = std::cell::RefCell<Option<(Rc<str>, SelectionSource)>>;
+pub(crate) static INPUT: opencode_kernel::Slot<SelectionInput> = opencode_kernel::Slot::new();
 
 // Native scroll anchoring is inactive at scroll zero. Remember the first source
 // relative to its viewport so prepending a hunk can retain that edge too.
@@ -217,13 +224,39 @@ pub(super) fn node(a: &mut NodeArgs) -> Result<El, String> {
                 });
             }));
     }
-    let sources = std::rc::Rc::new(sources);
+    let sources = Rc::new(sources);
     let copy = sources.clone();
     rows = rows.selection_copy(move |sel| selected(sel, &copy).map(|p| p.0));
     if let Some(cb) = a.press_later("onSelect") {
-        rows = rows.on_selection_change(move |app: &mut App, change, tx: &mut Tx| {
-            if !change.dragging() && let Some((body, parts)) = change.selection().and_then(|sel| selected(sel, &sources)) {
-                cb.run(app, tx, vec![("text", Data::String(body)), ("segments", Data::List(parts))]);
+        let view: Rc<str> = Rc::from(scope.as_str());
+        let keys = view.clone();
+        let pointer = view.clone();
+        rows = rows.on_key_preview(move |app: &mut App, ev, tx| {
+            if tx.key_on_focused() {
+                let selects = matches!(ev.key, Key::Command('a' | 'A')) || ev.mods.shift && matches!(ev.key,
+                    Key::Left | Key::Right | Key::Up | Key::Down | Key::Home | Key::End | Key::PageUp | Key::PageDown);
+                app.kernel.slots.untracked(&INPUT).replace(selects.then(|| (keys.clone(), SelectionSource::Keyboard)));
+            }
+            false
+        }).on_any_press(move |app: &mut App, button, at, tx| {
+            // A fast press and release can be coalesced without a dragging notification.
+            let mut pending = app.kernel.slots.untracked(&INPUT).borrow_mut();
+            if button == rune::PointerButton::Primary && (0.0..at.w).contains(&at.x) && (0.0..at.h).contains(&at.y) {
+                *pending = Some((pointer.clone(), SelectionSource::Pointer));
+            } else if pending.as_ref().is_some_and(|(key, _)| key == &pointer) {
+                *pending = None;
+            }
+            tx.live_only();
+        }).on_selection_change(move |app: &mut App, change, tx: &mut Tx| {
+            if change.dragging() {
+                app.kernel.slots.untracked(&INPUT).replace(Some((view.clone(), SelectionSource::Pointer)));
+                return;
+            }
+            if let Some((body, parts)) = change.selection().and_then(|sel| selected(sel, &sources)) {
+                let source = app.kernel.slots.untracked(&INPUT).borrow_mut()
+                    .take_if(|(key, _)| key == &view).map_or(SelectionSource::Programmatic, |(_, source)| source);
+                cb.run(app, tx, vec![("text", Data::String(body)), ("segments", Data::List(parts)),
+                    ("selectionSource", Data::String(source.as_str().to_owned()))]);
             }
         });
     }

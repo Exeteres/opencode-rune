@@ -1492,6 +1492,16 @@ What a `UiEvent` reports.
 | `"drag"` | A pointer drag gesture updated on an element with `onDrag`. Since 1.15. |
 | `"link"` | An inline link inside `ui.rich` was activated (`href` holds its target). Since 1.15. |
 
+### SelectionSource
+
+What produced a settled text selection.
+
+| Value | Meaning |
+|---|---|
+| `"pointer"` | A pointer selection settled on release. |
+| `"keyboard"` | A key extended the selection or selected all text. |
+| `"programmatic"` | The selection changed without a user selection gesture. |
+
 ### DragPhase
 
 A pointer drag gesture's phase (`onDrag`).
@@ -1992,6 +2002,7 @@ What a handler receives.
 | `attachments` | `UiThreadAttachment[] \| undefined` | The complete thread draft file list after a change or on submit. |
 | `error` | `string \| undefined` | Why a thread attachment could not be added. |
 | `segments` | `UiDiffSegment[] \| undefined` | Nonempty selected ranges in display order for `ui.selectableDiff`. |
+| `selectionSource` | `SelectionSource \| undefined` | Origin of the settled selection in `ui.selectableDiff`'s `onSelect`. |
 | `checked` | `boolean \| undefined` | A `change` event: the new state. |
 | `path` | `string \| undefined` | A `select` event: the picked path. |
 | `value` | `string \| undefined` | A `change` event of `ui.segmented`: the picked item's id. |
@@ -2807,7 +2818,7 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 | `highlights` | `UiDiffHighlight[] \| undefined` | Persistent highlights, including after focus moves to an inline editor. |
 | `revealRow` | `number \| undefined` | Center this row and reveal its trailing content on navigation. Defaults to the last selected highlight. |
 | `revealKey` | `string \| undefined` | Change to repeat a jump to the same row. |
-| `onSelect` | `UiHandler \| undefined` | Receives event.segments and event.text on a nonempty selection. Insert an inline action after the last segment's row. |
+| `onSelect` | `UiHandler \| undefined` | Receives event.segments, event.text and event.selectionSource on a nonempty selection. Insert an inline action after the last segment's row and focus it only for pointer selections to preserve keyboard navigation. |
 
 ### UiThreadAttachment
 
