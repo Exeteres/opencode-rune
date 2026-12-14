@@ -387,6 +387,7 @@ pub fn dep_version(app: &App, dep: &Dep) -> u64 {
             .is_some_and(|o| *o.plugin == **plugin && o.id == *id)
             .hash(&mut h),
         Dep::AnyDialog => ui::any_dialog_open(app).hash(&mut h),
+        Dep::ThreadMenu(key) => app.popup.open_at(key).hash(&mut h),
         Dep::Panel(plugin, panel) => {
             ui::panel_state(app, plugin, panel, app.active_session_id().unwrap_or_default())
                 .hash(&mut h)

@@ -1,6 +1,7 @@
 //! Standalone plugin conversations. Only the plugin's editor owns the draft and submit target.
 
 use opencode_plugin_runtime::ui_nodes::rendering;
+use opencode_ui::popup::MenuButton as _;
 use rune::{El, TextEdit, Tx, col, row};
 use rune_psychoscript::{Data, NodeArgs};
 use session_view::{composer, fold::Fold, scroller, style, timeline};
@@ -12,6 +13,20 @@ use crate::App;
 use crate::palette::pal;
 use crate::plugin_host::{cx, input_changed};
 
+fn copy_trigger(app: &App, p: &crate::palette::Pal, key: String, text: String, created_at: i64) -> El {
+    cx::read(cx::Dep::ThreadMenu(key.clone()));
+    let open = app.popup.open_at(&key);
+    let button = crate::rewind::message_chevron(p, key.clone(), open)
+        .menu_button(key.clone(), move |s: &mut App, tx| {
+            let menu = crate::rewind::copy_message_menu(&text, created_at, *s.now_ms);
+            let original = text.clone();
+            crate::popup::open(s, menu, key.clone(), tx, move |_: &mut App, picked, tx| {
+                if picked == Some("copy") { tx.copy(original.clone()); }
+            });
+        });
+    if open || style::hover_none() { button } else { button.group_opacity(0.0, 1.0) }
+}
+
 pub(super) fn messages(a: &mut NodeArgs) -> Result<El, String> {
     let p = &pal(a.dark());
     let plugin = rendering().ok_or("ui.thread needs a plugin render")?;
@@ -22,12 +37,22 @@ pub(super) fn messages(a: &mut NodeArgs) -> Result<El, String> {
         Some("content") => true,
         Some(_) => return Err("Expected thread presentation 'timeline' or 'content'".into()),
     };
+    let copy_menu = a.data("copyMenu").filter(|_| intrinsic);
     cx::read(cx::Dep::SideWidth);
     cx::with_app(|app| {
         let viewport = a.number("w").map_or_else(|| panels::side_width_for_plugin(app), |w| w as f32);
         let width = if intrinsic { viewport.max(1.0) } else { (viewport - style::sides()).max(1.0).min(style::content_w().max(1.0)) };
         let user = |i| items.get(i).is_some_and(|item: &Data| item.get("role").as_str() == Some("user"));
         let mut rows = col().w_full();
+        let mut trigger = None;
+        if let Some(menu) = &copy_menu {
+            let text = menu.get("text").as_str().ok_or("Missing copyMenu text")?;
+            let created_at = menu.get("createdAt").as_f64().filter(|n| n.is_finite()).ok_or("Expected copyMenu createdAt in Unix milliseconds")?;
+            if !text.trim().is_empty() && !items.is_empty() {
+                rows = rows.hover_group_focus().hover_motion(rune::Anim::INSTANT, rune::Anim::INSTANT);
+                trigger = Some(copy_trigger(app, p, format!("thread-menu:{scope}"), text.to_owned(), created_at as i64));
+            }
+        }
         if !intrinsic { rows = rows.max_w(style::content_w()).py(8.0); }
         for (i, message) in items.iter().enumerate() {
             let id = message.get("id").as_str().ok_or("Missing thread message id")?;
@@ -49,16 +74,26 @@ pub(super) fn messages(a: &mut NodeArgs) -> Result<El, String> {
                     } else {
                         style::markdown_tinted::<App>(p, body, 0.0, false, p.text, width)
                     };
-                    Some(col().w_full().gap(8.0).child(words)
-                        .child(row().w_full().child(timeline::tail::thread_copy(app, p, &id, body.to_owned()))))
+                    if copy_menu.is_some() { Some(words) } else {
+                        Some(col().w_full().gap(8.0).child(words)
+                            .child(row().w_full().child(timeline::tail::thread_copy(app, p, &id, body.to_owned()))))
+                    }
                 }
                 _ => return Err("Unexpected thread message role".to_owned()),
             };
-            let byline = message.get("byline").as_str().map(|label| {
+            let label = message.get("byline").as_str();
+            let byline = if let Some(button) = trigger.take() {
+                // Reserve the corner even while hidden, clear of text and attachment hit targets.
+                let mut line = row().w_full().center_y().justify_end().gap(4.0);
+                if let Some(label) = label {
+                    line = line.child(rune::text(label.to_owned()).font(style::UI).color(p.muted).truncate().grow(1.0).min_w(0.0));
+                }
+                Some(line.child(button))
+            } else { label.map(|label| {
                 let line = row().w_full();
                 (if right { line.justify_end() } else { line })
                     .child(rune::text(label.to_owned()).font(style::UI).color(p.muted).truncate())
-            });
+            }) };
             rows = rows.child(col().key(id).pt(gap).w_full().gap(8.0).children(byline).children(media).children(content));
         }
         if intrinsic { return Ok(rows); }

@@ -643,6 +643,7 @@ pub static UI_SELECT_PROPS: PropsSpec = PropsSpec::new("UiSelectProps", Some(&UI
 
 /// `UiSelectableDiffProps`.
 pub static UI_SELECTABLE_DIFF_PROPS: PropsSpec = PropsSpec::new("UiSelectableDiffProps", Some(&UI_LAYOUT_PROPS), &[
+    PropSpec::new("keepVisibleRange", PropType::Record("UiDiffVisibleRange"), false),
     PropSpec::new("path", PropType::String, true),
     PropSpec::new("rows", PropType::List("UiSelectableDiffRow"), true),
     PropSpec::new("highlights", PropType::List("UiDiffHighlight"), false),
@@ -763,6 +764,7 @@ pub static UI_THREAD_COMPOSER_PROPS: PropsSpec = PropsSpec::new("UiThreadCompose
 
 /// `UiThreadProps`.
 pub static UI_THREAD_PROPS: PropsSpec = PropsSpec::new("UiThreadProps", Some(&UI_LAYOUT_PROPS), &[
+    PropSpec::new("copyMenu", PropType::Record("UiThreadCopyMenu"), false),
     PropSpec::new("presentation", PropType::Enum("ThreadPresentation"), false),
     PropSpec::new("messages", PropType::List("UiThreadMessage"), true),
 ]);

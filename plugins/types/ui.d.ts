@@ -53,11 +53,13 @@ declare namespace ui {
     type DiffSegment = UiDiffSegment;
     type DiffHighlight = UiDiffHighlight;
     type SelectableDiffRow = UiSelectableDiffRow;
+    type DiffVisibleRange = UiDiffVisibleRange;
     type SelectableDiffProps = UiSelectableDiffProps;
     type ThreadAttachment = UiThreadAttachment;
     type ThreadChoice = UiThreadChoice;
     type ThreadSelector = UiThreadSelector;
     type ThreadMessage = UiThreadMessage;
+    type ThreadCopyMenu = UiThreadCopyMenu;
     type ThreadProps = UiThreadProps;
     type ThreadComposerProps = UiThreadComposerProps;
     type MarkdownProps = UiMarkdownProps;

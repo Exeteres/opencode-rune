@@ -239,6 +239,7 @@ pub enum Dep {
     Flyout(Rc<str>),
     Dialog(Rc<str>, String),
     AnyDialog,
+    ThreadMenu(String),
     Panel(Rc<str>, String),
     SideWidth,
     StoredPanels(String),
