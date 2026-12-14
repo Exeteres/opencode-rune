@@ -17,37 +17,51 @@ pub(super) fn messages(a: &mut NodeArgs) -> Result<El, String> {
     let plugin = rendering().ok_or("ui.thread needs a plugin render")?;
     let scope = format!("{plugin}:{}", a.string("key").unwrap_or("thread"));
     let Some(Data::List(items)) = a.data("messages") else { return Err("ui.thread needs messages".into()) };
+    let intrinsic = match a.string("presentation") {
+        None | Some("timeline") => false,
+        Some("content") => true,
+        Some(_) => return Err("Expected thread presentation 'timeline' or 'content'".into()),
+    };
     cx::read(cx::Dep::SideWidth);
     cx::with_app(|app| {
         let viewport = a.number("w").map_or_else(|| panels::side_width_for_plugin(app), |w| w as f32);
-        let width = (viewport - style::sides()).max(1.0).min(style::content_w().max(1.0));
+        let width = if intrinsic { viewport.max(1.0) } else { (viewport - style::sides()).max(1.0).min(style::content_w().max(1.0)) };
         let user = |i| items.get(i).is_some_and(|item: &Data| item.get("role").as_str() == Some("user"));
-        let mut rows = col().w_full().max_w(style::content_w()).py(8.0);
+        let mut rows = col().w_full();
+        if !intrinsic { rows = rows.max_w(style::content_w()).py(8.0); }
         for (i, message) in items.iter().enumerate() {
             let id = message.get("id").as_str().ok_or("Missing thread message id")?;
             let id = format!("thread:{}:{scope}:{id}", scope.len());
             let body = message.get("text").as_str().ok_or("Missing thread message text")?;
             let above = i > 0 && user(i - 1);
             let gap = if i == 0 { 0.0 } else if above && user(i) { 4.0 } else { 16.0 };
+            let files = files::files(message.get("attachments"));
+            let right = user(i) && !intrinsic;
+            let media = (!files.is_empty()).then(|| timeline::attachments::inline_files(app, p, &id, files.into(), right));
             let content = match message.get("role").as_str() {
-                Some("user") => timeline::thread_bubble(app, p, &id, body, timeline::Place {
+                Some("user" | "assistant") if media.is_some() && body.is_empty() => None,
+                Some("user") if !intrinsic => Some(timeline::thread_bubble(app, p, &id, body, timeline::Place {
                     above, below: user(i + 1), top: 0.0, fold: Fold { viewport: width + style::sides(), past: false },
-                }),
-                Some("assistant") => col().w_full().gap(8.0)
-                    .child(style::markdown_tinted::<App>(p, body, 0.0, false, p.text, width))
-                    .child(row().w_full().child(timeline::tail::thread_copy(app, p, &id, body.to_owned()))),
+                })),
+                Some("user" | "assistant") => {
+                    let words = if user(i) {
+                        timeline::user_markdown::view(app, p, "", &id, body, false, p.text, width)
+                    } else {
+                        style::markdown_tinted::<App>(p, body, 0.0, false, p.text, width)
+                    };
+                    Some(col().w_full().gap(8.0).child(words)
+                        .child(row().w_full().child(timeline::tail::thread_copy(app, p, &id, body.to_owned()))))
+                }
                 _ => return Err("Unexpected thread message role".to_owned()),
             };
-            let files = files::files(message.get("attachments"));
-            let media = (!files.is_empty()).then(|| timeline::attachments::inline_files(app, p, &id, files.into(), user(i)));
-            let show = media.is_none() || !body.is_empty();
             let byline = message.get("byline").as_str().map(|label| {
                 let line = row().w_full();
-                (if user(i) { line.justify_end() } else { line })
+                (if right { line.justify_end() } else { line })
                     .child(rune::text(label.to_owned()).font(style::UI).color(p.muted).truncate())
             });
-            rows = rows.child(col().key(id).pt(gap).w_full().gap(8.0).children(byline).children(media).children(show.then_some(content)));
+            rows = rows.child(col().key(id).pt(gap).w_full().gap(8.0).children(byline).children(media).children(content));
         }
+        if intrinsic { return Ok(rows); }
         let column = row().w_full().center().px(style::sides() / 2.0).child(rows);
         Ok(scroller::scroller(format!("thread-scroll-{scope}")).stick_bottom()
             .build::<App>(p, col().w_full().grow(1.0).min_h(0.0), column))
@@ -111,14 +125,16 @@ pub(super) fn composer(a: &mut NodeArgs, app: &App, edit: &TextEdit, plugin: Str
         }).on_input_change(move |app: &mut App, tx: &mut Tx| input_changed(app, &changed, index, tx))
             .on_submit(submit.clone());
     }
+    let docked = a.get("dock").is_none() || a.flag("dock");
     let controls = composer::ThreadControls {
+        docked,
         inline: dismiss.is_some(),
         input: draft.clone().paste(input), chips: draft.strip(app, p, &scope), attach: draft.button(p),
         selector: picker::trigger(app, p, a, &scope).filter(|_| !in_aux),
     };
     let card = draft.drops(composer::thread_card(app, p, &scope, controls, live, submit));
     let mut dock = row().w_full().center();
-    if dismiss.is_none() { dock = dock.px(style::sides() / 2.0 - style::DOCK_SIDE); }
+    if docked && dismiss.is_none() { dock = dock.px(style::sides() / 2.0 - style::DOCK_SIDE); }
     if disabled { return dock.child(card); }
     if edit.focused {
         let target = scope.clone();

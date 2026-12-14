@@ -249,6 +249,9 @@ type DiffRowKind = "add" | "delete" | "context" | "hunk" | "meta";
 /** A persistent annotation style. */
 type DiffHighlightKind = "draft" | "selected" | "open" | "resolved";
 
+/** Layout of a standalone conversation. */
+type ThreadPresentation = "timeline" | "content";
+
 /** The author of a thread message. */
 type ThreadRole = "user" | "assistant";
 
@@ -1312,6 +1315,8 @@ interface UiFrameProps {
     matchedCrop?: boolean;
     /** The default text and icon color for descendants. */
     color?: Color;
+    /** Snap changes inside the frame and its own fill (including `selected`) instead of springing. Hover and presence transitions are configured separately. */
+    instantChanges?: boolean;
     /** Stack direction: `"col"` (default), `"row"` or `"box"`. */
     direction?: UiDirection;
     /** Per-side border widths in points: `{ top, right, bottom, left }`. Overrides `borderWidth`. */
@@ -3078,6 +3083,8 @@ interface UiListboxProps {
     matchedCrop?: boolean;
     /** The default text and icon color for descendants. */
     color?: Color;
+    /** Snap changes inside the frame and its own fill (including `selected`) instead of springing. Hover and presence transitions are configured separately. */
+    instantChanges?: boolean;
     /** Stack direction: `"col"` (default), `"row"` or `"box"`. */
     direction?: UiDirection;
     /** Per-side border widths in points: `{ top, right, bottom, left }`. Overrides `borderWidth`. */
@@ -3377,6 +3384,8 @@ interface UiOptionProps {
     matchedCrop?: boolean;
     /** The default text and icon color for descendants. */
     color?: Color;
+    /** Snap changes inside the frame and its own fill (including `selected`) instead of springing. Hover and presence transitions are configured separately. */
+    instantChanges?: boolean;
     /** Stack direction: `"col"` (default), `"row"` or `"box"`. */
     direction?: UiDirection;
     /** Per-side border widths in points: `{ top, right, bottom, left }`. Overrides `borderWidth`. */
@@ -5061,6 +5070,8 @@ interface UiThreadProps {
      * @since 1.10
      */
     cursor?: "default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out";
+    /** Defaults to `timeline`. Use `content` inside a parent that owns scrolling. Supply ordered text and attachment rows as separate messages to interleave them. */
+    presentation?: ThreadPresentation;
     /** Messages in chronological order. */
     messages: UiThreadMessage[];
 }
@@ -5137,6 +5148,8 @@ interface UiThreadComposerProps {
      * @since 1.10
      */
     cursor?: "default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out";
+    /** Apply the session dock's width limit and side insets (default true). Set false to fit the raised composer to its parent. */
+    dock?: boolean;
     /** Optional toolbar picker. */
     selector?: UiThreadSelector;
     /** Receives the chosen id as event.value. */
@@ -11924,7 +11937,7 @@ interface UiLibrary {
     code(props: UiCodeProps): UiNode;
     /** Selectable highlighted unified diff with inline child slots. Native: the host renders it. */
     selectableDiff(props: UiSelectableDiffProps, children?: (UiNode | string | number | null | undefined | false)[]): UiNode;
-    /** A scrollable thread of user and assistant messages. Native: the host renders it. */
+    /** User and assistant messages in a scrollable timeline or as intrinsic content. Native: the host renders it. */
     thread(props: UiThreadProps): UiNode;
     /** A composer independent of the current session. Native: the host renders it. */
     threadComposer(props: UiThreadComposerProps): UiNode;

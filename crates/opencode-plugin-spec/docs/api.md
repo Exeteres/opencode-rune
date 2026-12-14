@@ -798,7 +798,7 @@ OS-backed encrypted secret storage (macOS Keychain, Windows Credential Manager, 
 | `ui.splitPane(props: UiSplitPaneProps, children: UiNode[]) => UiNode` | layout | [`UiSplitPaneProps`](#uisplitpaneprops) | Two panes separated by a pointer- and keyboard-resizable divider. Since 1.15. |
 | `ui.code(props: UiCodeProps) => UiNode` | native | [`UiCodeProps`](#uicodeprops) | An inline syntax-highlighted code snippet without requiring a workspace file. Since 1.15. |
 | `ui.selectableDiff(props: UiSelectableDiffProps, children?: UiNode[]) => UiNode` | native | [`UiSelectableDiffProps`](#uiselectablediffprops) | Selectable highlighted unified diff with inline child slots. |
-| `ui.thread(props: UiThreadProps) => UiNode` | native | [`UiThreadProps`](#uithreadprops) | A scrollable thread of user and assistant messages. |
+| `ui.thread(props: UiThreadProps) => UiNode` | native | [`UiThreadProps`](#uithreadprops) | User and assistant messages in a scrollable timeline or as intrinsic content. |
 | `ui.threadComposer(props: UiThreadComposerProps) => UiNode` | native | [`UiThreadComposerProps`](#uithreadcomposerprops) | A composer independent of the current session. |
 | `ui.markdown(props: UiMarkdownProps) => UiNode` | native | [`UiMarkdownProps`](#uimarkdownprops) | Markdown, as the timeline draws a reply. |
 | `ui.virtualList(props: UiVirtualListProps) => UiNode` | native | [`UiVirtualListProps`](#uivirtuallistprops) | A long list that builds only its visible rows. |
@@ -1598,6 +1598,15 @@ A persistent annotation style.
 | `"open"` | Open annotation. |
 | `"resolved"` | Resolved annotation. |
 
+### ThreadPresentation
+
+Layout of a standalone conversation.
+
+| Value | Meaning |
+|---|---|
+| `"timeline"` | Scrollable timeline following the latest message (default). |
+| `"content"` | Intrinsic-height messages without a viewport, timeline insets or user bubbles. |
+
 ### ThreadRole
 
 The author of a thread message.
@@ -2216,6 +2225,7 @@ Also takes every field of [`UiBoxProps`](#uiboxprops).
 
 | Field | Type | Description |
 |---|---|---|
+| `instantChanges` | `boolean \| undefined` | Snap changes inside the frame and its own fill (including `selected`) instead of springing. Hover and presence transitions are configured separately. |
 | `direction` | `UiDirection \| undefined` | Stack direction: `"col"` (default), `"row"` or `"box"`. |
 | `borderSides` | `number[] \| undefined` | Per-side border widths in points: `{ top, right, bottom, left }`. Overrides `borderWidth`. |
 | `focusReturn` | `string \| undefined` | The key of the element that takes focus when this frame leaves while focus is on it or inside it: one view of a popover handing focus to the control that leads back to it. That element, or its first focusable child; nothing happens when none shows. Since 1.7. |
@@ -2875,6 +2885,7 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 
 | Field | Type | Description |
 |---|---|---|
+| `presentation` | `ThreadPresentation \| undefined` | Defaults to `timeline`. Use `content` inside a parent that owns scrolling. Supply ordered text and attachment rows as separate messages to interleave them. |
 | `messages` | `UiThreadMessage[]` | Messages in chronological order. |
 
 ### UiThreadComposerProps
@@ -2885,6 +2896,7 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 
 | Field | Type | Description |
 |---|---|---|
+| `dock` | `boolean \| undefined` | Apply the session dock's width limit and side insets (default true). Set false to fit the raised composer to its parent. |
 | `selector` | `UiThreadSelector \| undefined` | Optional toolbar picker. |
 | `onSelect` | `UiHandler \| undefined` | Receives the chosen id as event.value. |
 | `attachments` | `UiThreadAttachment[] \| undefined` | Controlled draft files. Clear alongside the editor after accepting a submission. |
