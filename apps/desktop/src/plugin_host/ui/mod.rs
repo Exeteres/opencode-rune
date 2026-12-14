@@ -6,6 +6,7 @@ pub(crate) mod dep_stamps;
 pub(crate) mod dnd;
 pub(crate) mod editors;
 pub(crate) mod inspector;
+pub(crate) mod frame;
 pub(crate) mod nodes;
 pub(super) mod selectable_diff;
 pub(crate) mod thread;

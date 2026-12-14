@@ -1317,6 +1317,8 @@ interface UiFrameProps {
     color?: Color;
     /** Snap changes inside the frame and its own fill (including `selected`) instead of springing. Hover and presence transitions are configured separately. */
     instantChanges?: boolean;
+    /** With `scrollY`, restore this offset in logical points once on mount, clamped to the laid-out range before paint. Changing it while mounted does not scroll. Omit for the default start (`stickBottom` starts at the end). */
+    initialScrollY?: number;
     /** Stack direction: `"col"` (default), `"row"` or `"box"`. */
     direction?: UiDirection;
     /** Per-side border widths in points: `{ top, right, bottom, left }`. Overrides `borderWidth`. */
@@ -3085,6 +3087,8 @@ interface UiListboxProps {
     color?: Color;
     /** Snap changes inside the frame and its own fill (including `selected`) instead of springing. Hover and presence transitions are configured separately. */
     instantChanges?: boolean;
+    /** With `scrollY`, restore this offset in logical points once on mount, clamped to the laid-out range before paint. Changing it while mounted does not scroll. Omit for the default start (`stickBottom` starts at the end). */
+    initialScrollY?: number;
     /** Stack direction: `"col"` (default), `"row"` or `"box"`. */
     direction?: UiDirection;
     /** Per-side border widths in points: `{ top, right, bottom, left }`. Overrides `borderWidth`. */
@@ -3386,6 +3390,8 @@ interface UiOptionProps {
     color?: Color;
     /** Snap changes inside the frame and its own fill (including `selected`) instead of springing. Hover and presence transitions are configured separately. */
     instantChanges?: boolean;
+    /** With `scrollY`, restore this offset in logical points once on mount, clamped to the laid-out range before paint. Changing it while mounted does not scroll. Omit for the default start (`stickBottom` starts at the end). */
+    initialScrollY?: number;
     /** Stack direction: `"col"` (default), `"row"` or `"box"`. */
     direction?: UiDirection;
     /** Per-side border widths in points: `{ top, right, bottom, left }`. Overrides `borderWidth`. */

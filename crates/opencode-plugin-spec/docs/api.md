@@ -2226,6 +2226,7 @@ Also takes every field of [`UiBoxProps`](#uiboxprops).
 | Field | Type | Description |
 |---|---|---|
 | `instantChanges` | `boolean \| undefined` | Snap changes inside the frame and its own fill (including `selected`) instead of springing. Hover and presence transitions are configured separately. |
+| `initialScrollY` | `number \| undefined` | With `scrollY`, restore this offset in logical points once on mount, clamped to the laid-out range before paint. Changing it while mounted does not scroll. Omit for the default start (`stickBottom` starts at the end). |
 | `direction` | `UiDirection \| undefined` | Stack direction: `"col"` (default), `"row"` or `"box"`. |
 | `borderSides` | `number[] \| undefined` | Per-side border widths in points: `{ top, right, bottom, left }`. Overrides `borderWidth`. |
 | `focusReturn` | `string \| undefined` | The key of the element that takes focus when this frame leaves while focus is on it or inside it: one view of a popover handing focus to the control that leads back to it. That element, or its first focusable child; nothing happens when none shows. Since 1.7. |
