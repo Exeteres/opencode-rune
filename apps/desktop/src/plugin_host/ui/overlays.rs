@@ -199,11 +199,26 @@ fn dialog_layer(app: &App) -> Option<opencode_plugin_spec::DialogLayer> {
 /// at the plugin's size preset (`runtime/plugin/ui.tsx` `Dialog`): a normal one as tall as its
 /// content (`<Dialog fit>`), a tall one as tall as its content up to its size's height with its top
 /// edge kept, a large or x-large one its size's height, each of those on bg-base with 12 pt corners.
-/// Esc or a press outside closes it and runs its `onDismiss`.
+/// Escape and outside presses request dismissal through the dialog's optional guard.
 fn dialog_view(app: &App, p: &Pal, cx: &rune::Cx<App>) -> Vec<El> {
     let Some((key, card, top)) = dialog_card_at(app, p, crate::widgets::dialog_window(cx, app.effective_zoom())) else { return Vec::new() };
-    let card = card.modal_tx(true, requests::dismiss_dialog);
-    crate::widgets::modal(&["plugin-dialog-modal-", key].concat(), p, card, top)
+    let name = ["plugin-dialog-modal-", key].concat();
+    if !requests::guarded_dialog(app) {
+        return crate::widgets::modal(&name, p, card.modal_tx(true, requests::dismiss_dialog), top);
+    }
+    // Rune's default modal dismissal clears focus before invoking its callback. Keep
+    // the scrim inside the trap and handle Escape before the default blur instead.
+    // Absorb presses on non-interactive content before they reach the scrim.
+    let card = card.on_press(|_: &mut App| {})
+        .on_secondary_press(|_: &mut App, _: rune::PointerPress, _| {})
+        .focusable(false).preserve_focus_on_press(true);
+    let (scrim, layer) = crate::widgets::modal_parts(&name, p, card, top);
+    let scrim = scrim.preserve_focus_on_press(true).press_on_down().on_press(requests::dismiss_dialog)
+        .on_secondary_press(|s: &mut App, _: rune::PointerPress, tx| requests::dismiss_dialog(s, tx))
+        .focusable(false).a11y_hidden();
+    vec![col().key(name).absolute(0.0, 0.0).w_full().h_full().modal_trap()
+        .escape_band(rune::EscapeBand::MODAL).on_escape(requests::dismiss_dialog)
+        .child(scrim).child(layer)]
 }
 
 /// Renders the open plugin dialog only when its declared [`opencode_plugin_spec::DialogLayer`]

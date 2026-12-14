@@ -147,6 +147,12 @@ pub fn danger_surface(p: &Pal, button: El) -> El {
 
 /// A dialog's scrim and centring layer; the card's modal callback handles outside presses.
 pub fn modal(key: &str, p: &Pal, dialog: El, top: Option<f32>) -> Vec<El> {
+    let (scrim, layer) = modal_parts(key, p, dialog, top);
+    vec![scrim, layer]
+}
+
+/// The same dialog presentation for callers that handle scrim input inside a focus trap.
+pub fn modal_parts(key: &str, p: &Pal, dialog: El, top: Option<f32>) -> (El, El) {
     let [safe_top, safe_right, safe_bottom, safe_left] = crate::style::safe_area();
     let scrim = el().key(format!("{key}-scrim"));
     let scrim = if safe_top + safe_right + safe_bottom + safe_left > 0.0 {
@@ -166,7 +172,7 @@ pub fn modal(key: &str, p: &Pal, dialog: El, top: Option<f32>) -> Vec<El> {
         None if kb_above_safe > 0.0 => layer.pin(Some(0.0), Some(0.0), Some(0.0), Some(kb_above_safe)).center(),
         None => layer.w_full().absolute(0.0, 0.0).h_full().center(),
     };
-    vec![scrim, layer.child(dialog.transition(Transition::none()).escape_band(rune::EscapeBand::MODAL)).raise()]
+    (scrim, layer.child(dialog.transition(Transition::none()).escape_band(rune::EscapeBand::MODAL)).raise())
 }
 
 /// MCP and session service status colours, using the active theme's semantic tokens.
