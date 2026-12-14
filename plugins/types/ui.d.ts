@@ -50,6 +50,9 @@ declare namespace ui {
     type DropZoneProps = UiDropZoneProps;
     type SplitPaneProps = UiSplitPaneProps;
     type CodeProps = UiCodeProps;
+    type ThreadMessage = UiThreadMessage;
+    type ThreadProps = UiThreadProps;
+    type ThreadComposerProps = UiThreadComposerProps;
     type MarkdownProps = UiMarkdownProps;
     type VirtualListProps = UiVirtualListProps;
     type TerminalSurfaceProps = UiTerminalSurfaceProps;

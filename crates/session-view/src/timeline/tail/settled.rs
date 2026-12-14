@@ -88,11 +88,25 @@ pub(in crate::timeline) fn sealed_row<S: TimelineHost>(
 /// The 20 pt Copy icon button: wired for press when `enabled`, inert placeholder while hidden so
 /// its fade stays bound on the active lane.
 pub(super) fn copy_button<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, enabled: bool) -> El {
+    let (button, copy_key) = copy_surface(s, p, id);
+    if enabled { copy_press(s, p, button, session, id, copy_key) } else { button.inert().a11y_hidden() }
+}
+
+fn copy_surface<S: TimelineHost>(s: &S, p: &Pal, id: &str) -> (El, String) {
     let copy_key = format!("copy-{id}");
     let button = row().key("copy").role("button").label_static(opencode_i18n::t!("ui.message.copyResponse"))
         .size(COPY, COPY).center().radius(4.0)
         .child(crate::copied::glyph(s, &copy_key, COPY_GLYPH, p.icon_muted));
-    if enabled { copy_press(s, p, button, session, id, copy_key) } else { button.inert().a11y_hidden() }
+    (button, copy_key)
+}
+
+/// A standalone reply has no transcript to look up when the button is pressed.
+pub fn thread_copy<S: TimelineHost>(s: &S, p: &Pal, id: &str, body: String) -> El {
+    let (button, key) = copy_surface(s, p, id);
+    copy_action(s, p, button, &key).on_press(move |s: &mut S, tx: &mut Tx| {
+        tx.copy(body.clone());
+        crate::copied::mark_copied(s, key.clone(), tx);
+    })
 }
 
 /// The "Interrupted · Model · 3s" group on a stopped turn: Interrupted leads, snug beside Copy,
@@ -125,14 +139,18 @@ pub(super) fn meta_row(p: &Pal, items: Vec<(String, bool, Option<String>)>) -> E
     crate::style::hover_reveal(r)
 }
 
+fn copy_action<S: TimelineHost>(s: &S, p: &Pal, button: El, copy_key: &str) -> El {
+    let done = crate::copied::is_copied(s, copy_key);
+    let label = if done { opencode_i18n::t!("ui.message.copied") } else { opencode_i18n::t!("ui.message.copyResponse") };
+    button.label_static(label).help(label).help_above().help_open(done)
+        .focus_inset(p).hover(p.hover).press(p.pressed).hover_motion(INSTANT, INSTANT)
+}
+
 /// Match packages/session-ui/src/timeline-next/row.tsx: only copy landed reply text.
 /// Input can be dispatched against the previous frame as a late delta arrives.
 fn copy_press<S: TimelineHost>(s: &S, p: &Pal, button: El, session: &str, id: &str, copy_key: String) -> El {
-    let done = crate::copied::is_copied(s, &copy_key);
-    let label = if done { opencode_i18n::t!("ui.message.copied") } else { opencode_i18n::t!("ui.message.copyResponse") };
     let (session, id) = (session.to_owned(), id.to_owned());
-    button.label_static(label).help(label).help_above().help_open(done)
-        .focus_inset(p).hover(p.hover).press(p.pressed).hover_motion(INSTANT, INSTANT)
+    copy_action(s, p, button, &copy_key)
         .on_press(move |s: &mut S, tx: &mut Tx| {
             if s.line_hold().is_draining(&session, &id) || s.working_state().waiting_for_reply(&session, &id) { return; }
             let copied = s

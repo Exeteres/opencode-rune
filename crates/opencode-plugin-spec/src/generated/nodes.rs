@@ -84,6 +84,10 @@ string_enum! {
         SplitPane = "splitPane",
         /// An inline syntax-highlighted code snippet without requiring a workspace file.
         Code = "code",
+        /// A scrollable thread of user and assistant messages.
+        Thread = "thread",
+        /// A composer independent of the current session.
+        ThreadComposer = "threadComposer",
         /// Markdown, as the timeline draws a reply.
         Markdown = "markdown",
         /// A long list that builds only its visible rows.
@@ -137,7 +141,7 @@ impl NodeKind {
             Self::Box | Self::Row | Self::Col | Self::Frame | Self::Spacer | Self::Divider | Self::Listbox | Self::Option | Self::SplitPane => NodeCategory::Layout,
             Self::Text | Self::Rich | Self::Icon | Self::Image | Self::Video | Self::Surface | Self::Metric | Self::Shimmer | Self::Keybind | Self::ProgressCircle => NodeCategory::Content,
             Self::Button | Self::IconButton | Self::Switch | Self::Checkbox | Self::Radio | Self::Field | Self::Select | Self::Segmented | Self::Loader | Self::ServerIndicator | Self::Pill | Self::Badge | Self::SettingsRow | Self::SettingsList | Self::FlyoutRow | Self::DialogHeader | Self::Tooltip | Self::DragItem | Self::DropZone => NodeCategory::Control,
-            Self::Code | Self::Markdown | Self::VirtualList | Self::TerminalSurface | Self::TerminalTabLabel | Self::BrowserSurface | Self::CodeView | Self::DiffView | Self::FileTree | Self::PanelSidebar | Self::OpenInButton | Self::OfficePages | Self::OfficeSheet | Self::GenUi | Self::Embed | Self::PerfChart => NodeCategory::Native,
+            Self::Code | Self::Thread | Self::ThreadComposer | Self::Markdown | Self::VirtualList | Self::TerminalSurface | Self::TerminalTabLabel | Self::BrowserSurface | Self::CodeView | Self::DiffView | Self::FileTree | Self::PanelSidebar | Self::OpenInButton | Self::OfficePages | Self::OfficeSheet | Self::GenUi | Self::Embed | Self::PerfChart => NodeCategory::Native,
         }
     }
 
@@ -184,6 +188,8 @@ impl NodeKind {
             Self::DropZone => &UI_DROP_ZONE_PROPS,
             Self::SplitPane => &UI_SPLIT_PANE_PROPS,
             Self::Code => &UI_CODE_PROPS,
+            Self::Thread => &UI_THREAD_PROPS,
+            Self::ThreadComposer => &UI_THREAD_COMPOSER_PROPS,
             Self::Markdown => &UI_MARKDOWN_PROPS,
             Self::VirtualList => &UI_VIRTUAL_LIST_PROPS,
             Self::TerminalSurface => &UI_TERMINAL_SURFACE_PROPS,
@@ -724,6 +730,19 @@ pub static UI_TEXT_PROPS: PropsSpec = PropsSpec::new("UiTextProps", Some(&UI_LAY
     PropSpec::new("onLink", PropType::Handler, false),
     PropSpec::new("hoverGroupColor", PropType::Color, false),
     PropSpec::new("revealOnHover", PropType::Bool, false),
+]);
+
+/// `UiThreadComposerProps`.
+pub static UI_THREAD_COMPOSER_PROPS: PropsSpec = PropsSpec::new("UiThreadComposerProps", Some(&UI_LAYOUT_PROPS), &[
+    PropSpec::new("editor", PropType::Handle("Editor"), true),
+    PropSpec::new("placeholder", PropType::String, false),
+    PropSpec::new("disabled", PropType::Bool, false),
+    PropSpec::new("onSubmit", PropType::Handler, true),
+]);
+
+/// `UiThreadProps`.
+pub static UI_THREAD_PROPS: PropsSpec = PropsSpec::new("UiThreadProps", Some(&UI_LAYOUT_PROPS), &[
+    PropSpec::new("messages", PropType::List("UiThreadMessage"), true),
 ]);
 
 /// `UiTooltipProps`.

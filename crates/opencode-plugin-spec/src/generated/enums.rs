@@ -856,6 +856,16 @@ string_enum! {
 }
 
 string_enum! {
+    /// The author of a thread message.
+    pub enum ThreadRole {
+        /// A user message.
+        User = "user",
+        /// An assistant reply.
+        Assistant = "assistant",
+    }
+}
+
+string_enum! {
     /// What a declared store keeps a value for.
     pub enum StoreScope {
         /// One value for the whole app.

@@ -8,6 +8,7 @@
 //! [`crate::run_state::SessionRunState`].
 
 mod settled;
+pub use settled::thread_copy;
 
 pub use settled::settled_tail;
 pub(super) use settled::sealed_row;

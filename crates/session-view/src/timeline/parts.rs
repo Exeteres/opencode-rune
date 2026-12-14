@@ -109,9 +109,23 @@ fn resolve_fold<S: TimelineHost>(s: &S, session: &str, fold: Fold, src: &str) ->
 /// `message-part.css:1931-1967`), or in its place when it has none.
 #[allow(clippy::too_many_arguments)]
 pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, body: &str, place: Place, glow: f32, pending: bool, quotes: Option<El>) -> El {
+    bubble(s, p, Some(session), id, body, place, glow, pending, quotes)
+}
+
+/// A prompt outside a session has only a copy action, never session menu or delivery state.
+pub fn thread_bubble<S: TimelineHost>(s: &S, p: &Pal, id: &str, body: &str, place: Place) -> El {
+    bubble(s, p, None, id, body, place, 0.0, false, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn bubble<S: TimelineHost>(s: &S, p: &Pal, owner: Option<&str>, id: &str, body: &str, place: Place, glow: f32, pending: bool, quotes: Option<El>) -> El {
     let Place { above, below, top: over, fold } = place;
-    let menu = s.user_menu(p, session, id, body, pending);
-    let open = s.user_menu_open_on(id);
+    let session = owner.unwrap_or_default();
+    let menu = match owner {
+        Some(session) => s.user_menu(p, session, id, body, pending),
+        None => default_user_menu(s, p, id, body),
+    };
+    let open = owner.is_some() && s.user_menu_open_on(id);
     let (top, end) = (if above { 4.0 } else { 10.0 }, if below { 4.0 } else { 10.0 });
     let fill = if pending { p.layer1 } else { p.layer2 };
     let mut bubble = col()
@@ -263,8 +277,8 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
         face = face.child(if open || crate::style::hover_none() { corner.opacity(1.0).opacity_motion(INSTANT) } else { corner.group_opacity(0.0, 1.0) });
     }
     // A right-click anywhere on the bubble opens the chevron's menu, at the pointer.
-    let face = crate::images::menu::on_message::<S>(face, session, id);
-    let status = s.user_status(p, id);
+    let face = if owner.is_some() { crate::images::menu::on_message::<S>(face, session, id) } else { face };
+    let status = owner.and_then(|_| s.user_status(p, id));
     let c = col()
         .w_full()
         .pt(over)

@@ -240,6 +240,9 @@ type SplitDirection = "horizontal" | "vertical";
 /** Which modal overlay layer a plugin dialog sits in. */
 type DialogLayer = "standard" | "elevated";
 
+/** The author of a thread message. */
+type ThreadRole = "user" | "assistant";
+
 /** What a declared store keeps a value for. */
 type StoreScope = "global" | "session";
 
@@ -4783,6 +4786,174 @@ interface UiCodeProps {
      * @since 1.15
      */
     maxLines?: number;
+}
+
+/** One message in a thread. */
+interface UiThreadMessage {
+    /** Stable identifier within this thread. */
+    id: string;
+    /** The message author. */
+    role: ThreadRole;
+    /** The message body. */
+    text: string;
+}
+
+/** A conversation independent of the session timeline. Use a distinct key per thread. */
+interface UiThreadProps {
+    /** Identity among siblings across renders, and the anchor key for popovers and menus. */
+    key?: string;
+    /** Width. */
+    w?: UiSize;
+    /** Height. */
+    h?: UiSize;
+    /** Minimum width. */
+    minW?: number;
+    /** Minimum height. */
+    minH?: number;
+    /** Maximum width. */
+    maxW?: number;
+    /** Maximum height. */
+    maxH?: number;
+    /** Share of a stack's free space. */
+    grow?: number;
+    /** May shrink below its content size. */
+    shrink?: boolean;
+    /** Padding on every side. */
+    pad?: number;
+    /** Left and right padding. */
+    px?: number;
+    /** Top and bottom padding. */
+    py?: number;
+    /** Top padding. */
+    pt?: number;
+    /** Right padding. */
+    pr?: number;
+    /** Bottom padding. */
+    pb?: number;
+    /** Left padding. */
+    pl?: number;
+    /** Margin on every side. */
+    m?: number;
+    /** Left and right margin. */
+    mx?: number;
+    /** Top and bottom margin. */
+    my?: number;
+    /** Top margin. */
+    mt?: number;
+    /** Right margin. */
+    mr?: number;
+    /** Bottom margin. */
+    mb?: number;
+    /** Left margin. */
+    ml?: number;
+    /** Takes the node out of flow, at these offsets from its parent's edges. */
+    pin?: UiPin;
+    /** 0 to 1. */
+    opacity?: number;
+    /** The accessibility role. */
+    role?: Role;
+    /** The accessible name. */
+    label?: string;
+    /** A tooltip. */
+    help?: string;
+    /** Where the tooltip shows. Defaults to below. */
+    helpSide?: Side;
+    /**
+     * Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+     * @since 1.7
+     */
+    helpOpen?: boolean;
+    /** Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's. */
+    dir?: "ltr" | "rtl" | "auto";
+    /**
+     * The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+     * @since 1.10
+     */
+    cursor?: "default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out";
+    /** Messages in chronological order. */
+    messages: UiThreadMessage[];
+}
+
+/** A standalone composer. Use a distinct key and editor per draft. */
+interface UiThreadComposerProps {
+    /** Identity among siblings across renders, and the anchor key for popovers and menus. */
+    key?: string;
+    /** Width. */
+    w?: UiSize;
+    /** Height. */
+    h?: UiSize;
+    /** Minimum width. */
+    minW?: number;
+    /** Minimum height. */
+    minH?: number;
+    /** Maximum width. */
+    maxW?: number;
+    /** Maximum height. */
+    maxH?: number;
+    /** Share of a stack's free space. */
+    grow?: number;
+    /** May shrink below its content size. */
+    shrink?: boolean;
+    /** Padding on every side. */
+    pad?: number;
+    /** Left and right padding. */
+    px?: number;
+    /** Top and bottom padding. */
+    py?: number;
+    /** Top padding. */
+    pt?: number;
+    /** Right padding. */
+    pr?: number;
+    /** Bottom padding. */
+    pb?: number;
+    /** Left padding. */
+    pl?: number;
+    /** Margin on every side. */
+    m?: number;
+    /** Left and right margin. */
+    mx?: number;
+    /** Top and bottom margin. */
+    my?: number;
+    /** Top margin. */
+    mt?: number;
+    /** Right margin. */
+    mr?: number;
+    /** Bottom margin. */
+    mb?: number;
+    /** Left margin. */
+    ml?: number;
+    /** Takes the node out of flow, at these offsets from its parent's edges. */
+    pin?: UiPin;
+    /** 0 to 1. */
+    opacity?: number;
+    /** The accessibility role. */
+    role?: Role;
+    /** The accessible name. */
+    label?: string;
+    /** A tooltip. */
+    help?: string;
+    /** Where the tooltip shows. Defaults to below. */
+    helpSide?: Side;
+    /**
+     * Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+     * @since 1.7
+     */
+    helpOpen?: boolean;
+    /** Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's. */
+    dir?: "ltr" | "rtl" | "auto";
+    /**
+     * The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+     * @since 1.10
+     */
+    cursor?: "default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out";
+    /** A plugin-owned draft created with `ctx.CreateEditor`. */
+    editor: Editor;
+    /** Shows when empty. */
+    placeholder?: string;
+    /** Blocks editing and submission. */
+    disabled?: boolean;
+    /** Receives `event.text`. Clear the editor after accepting the submission. */
+    onSubmit: UiHandler;
 }
 
 /** `ui.markdown` props. Native: parsing, shaping, code fences and Mermaid diagrams stay in the host. */
@@ -11548,6 +11719,10 @@ interface UiLibrary {
      * @since 1.15
      */
     code(props: UiCodeProps): UiNode;
+    /** A scrollable thread of user and assistant messages. Native: the host renders it. */
+    thread(props: UiThreadProps): UiNode;
+    /** A composer independent of the current session. Native: the host renders it. */
+    threadComposer(props: UiThreadComposerProps): UiNode;
     /** Markdown, as the timeline draws a reply. Native: the host renders it. */
     markdown(props: UiMarkdownProps): UiNode;
     /** A long list that builds only its visible rows. Native: the host renders it. */
@@ -11753,6 +11928,8 @@ declare namespace JSX {
         dropZone: UiDropZoneProps & { children?: Child };
         splitPane: UiSplitPaneProps & { children?: Child };
         code: Omit<UiCodeProps, "content"> & { content?: string; children?: TextChild };
+        thread: UiThreadProps;
+        threadComposer: UiThreadComposerProps;
         markdown: UiMarkdownProps;
         virtualList: UiVirtualListProps;
         terminalSurface: UiTerminalSurfaceProps;
@@ -11836,6 +12013,9 @@ declare module "@opencode/ui" {
         type DropZoneProps = UiDropZoneProps;
         type SplitPaneProps = UiSplitPaneProps;
         type CodeProps = UiCodeProps;
+        type ThreadMessage = UiThreadMessage;
+        type ThreadProps = UiThreadProps;
+        type ThreadComposerProps = UiThreadComposerProps;
         type MarkdownProps = UiMarkdownProps;
         type VirtualListProps = UiVirtualListProps;
         type TerminalSurfaceProps = UiTerminalSurfaceProps;
@@ -11910,6 +12090,9 @@ declare module "@rune/ui" {
         type DropZoneProps = UiDropZoneProps;
         type SplitPaneProps = UiSplitPaneProps;
         type CodeProps = UiCodeProps;
+        type ThreadMessage = UiThreadMessage;
+        type ThreadProps = UiThreadProps;
+        type ThreadComposerProps = UiThreadComposerProps;
         type MarkdownProps = UiMarkdownProps;
         type VirtualListProps = UiVirtualListProps;
         type TerminalSurfaceProps = UiTerminalSurfaceProps;

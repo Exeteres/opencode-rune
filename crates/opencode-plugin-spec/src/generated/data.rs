@@ -135,6 +135,19 @@ pub struct UiSelectOption {
 }
 impl_record!(UiSelectOption, ["value", "label"], [], []);
 
+/// One message in a thread.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UiThreadMessage {
+    /// Stable identifier within this thread.
+    pub id: String,
+    /// The message author.
+    pub role: ThreadRole,
+    /// The message body.
+    pub text: String,
+}
+impl_record!(UiThreadMessage, ["id", "role", "text"], [], []);
+
 /// The panels' shared file sidebar.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

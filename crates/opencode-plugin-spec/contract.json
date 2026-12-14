@@ -439,6 +439,10 @@
       { "value": "standard", "since": "1.5", "doc": "Standard modal dialog layer, beneath elevated system recovery and server dialogs." },
       { "value": "elevated", "since": "1.5", "doc": "Elevated modal dialog layer, above standard dialogs and recovery prompts. The default." }
     ] },
+    { "name": "ThreadRole", "rust": true, "doc": "The author of a thread message.", "values": [
+      { "value": "user", "doc": "A user message." },
+      { "value": "assistant", "doc": "An assistant reply." }
+    ] },
     { "name": "StoreScope", "rust": true, "doc": "What a declared store keeps a value for.", "values": [
       { "value": "global", "doc": "One value for the whole app." },
       { "value": "session", "doc": "One value per session." }
@@ -1100,6 +1104,20 @@
       { "name": "wrap", "type": "boolean?", "since": "1.15", "doc": "Wraps long lines instead of keeping single-line rows. Defaults to false." },
       { "name": "lineNumbers", "type": "boolean?", "since": "1.15", "doc": "Shows a line-number gutter beside each line. Defaults to false." },
       { "name": "maxLines", "type": "integer?", "since": "1.15", "doc": "Caps visible viewport height to this many lines (scrolling when content exceeds it)." }
+    ] },
+    { "name": "UiThreadMessage", "kind": "record", "rust": true, "doc": "One message in a thread.", "fields": [
+      { "name": "id", "type": "string", "doc": "Stable identifier within this thread." },
+      { "name": "role", "type": "ThreadRole", "doc": "The message author." },
+      { "name": "text", "type": "string", "doc": "The message body." }
+    ] },
+    { "name": "UiThreadProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "A conversation independent of the session timeline. Use a distinct key per thread.", "fields": [
+      { "name": "messages", "type": "{ UiThreadMessage }", "doc": "Messages in chronological order." }
+    ] },
+    { "name": "UiThreadComposerProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "A standalone composer. Use a distinct key and editor per draft.", "fields": [
+      { "name": "editor", "type": "Editor", "doc": "A plugin-owned draft created with `ctx.CreateEditor`." },
+      { "name": "placeholder", "type": "string?", "doc": "Shows when empty." },
+      { "name": "disabled", "type": "boolean?", "doc": "Blocks editing and submission." },
+      { "name": "onSubmit", "type": "UiHandler", "doc": "Receives `event.text`. Clear the editor after accepting the submission." }
     ] },
     { "name": "UiMarkdownProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "`ui.markdown` props. Native: parsing, shaping, code fences and Mermaid diagrams stay in the host.", "fields": [
       { "name": "source", "type": "string", "doc": "The Markdown." },
@@ -3101,6 +3119,8 @@
     { "name": "dropZone", "category": "control", "sig": "(props: UiDropZoneProps, children: { UiNode }?) -> UiNode", "props": "UiDropZoneProps", "since": "1.15", "doc": "Drop target accepting items from `ui.dragItem` sources in the same `group`, with before/inside/after placement." },
     { "name": "splitPane", "category": "layout", "sig": "(props: UiSplitPaneProps, children: { UiNode }) -> UiNode", "props": "UiSplitPaneProps", "since": "1.15", "doc": "Two panes separated by a pointer- and keyboard-resizable divider." },
     { "name": "code", "category": "native", "since": "1.15", "sig": "(props: UiCodeProps) -> UiNode", "props": "UiCodeProps", "doc": "An inline syntax-highlighted code snippet without requiring a workspace file.", "native": { "engine": "Code view syntax highlighter", "native": "Tokenizing, theme color mapping, line numbers and optional wrapping", "js": "Code text, language, wrapping and display limits" } },
+    { "name": "thread", "category": "native", "sig": "(props: UiThreadProps) -> UiNode", "props": "UiThreadProps", "doc": "A scrollable thread of user and assistant messages.", "native": { "engine": "Session view", "native": "Message layout and Markdown", "js": "Messages and identity" } },
+    { "name": "threadComposer", "category": "native", "sig": "(props: UiThreadComposerProps) -> UiNode", "props": "UiThreadComposerProps", "doc": "A composer independent of the current session.", "native": { "engine": "Session view", "native": "Editing, layout and submit control", "js": "Draft ownership and submission" } },
     { "name": "markdown", "category": "native", "sig": "(props: UiMarkdownProps) -> UiNode", "props": "UiMarkdownProps", "doc": "Markdown, as the timeline draws a reply.", "native": { "engine": "Markdown renderer with Mermaid diagrams", "native": "Parsing and AST caching, paragraph shaping, code fences, Mermaid layout", "js": "What to show, streaming state, highlights" } },
     { "name": "virtualList", "category": "native", "sig": "(props: UiVirtualListProps) -> UiNode", "props": "UiVirtualListProps", "doc": "A long list that builds only its visible rows.", "native": { "engine": "Virtualized rows", "native": "Viewport windowing, height cache, scroll anchoring, incremental mounting", "js": "Row count, version and each row's content" } },
     { "name": "terminalSurface", "category": "native", "sig": "(props: UiTerminalSurfaceProps) -> UiNode", "props": "UiTerminalSurfaceProps", "doc": "A terminal.", "native": { "engine": "Terminal emulator over the server's PTY stream", "native": "VT parsing, scrollback, cell grid, IME and key encoding, the PTY stream", "js": "Tabs and their titles, commands, the + menu row, the narrow view" } },

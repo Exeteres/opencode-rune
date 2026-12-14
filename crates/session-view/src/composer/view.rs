@@ -50,6 +50,50 @@ fn apply_card_surface<S: ComposerHost>(s: &S, p: &Pal, box_el: El, has_face: boo
     underlay.fill(composer_fill(p)).elevate(p.raised).clip_soft(0.0)
 }
 
+// Match packages/app/src/composer/editor/editor.tsx:414 for both session and standalone drafts.
+fn prompt_surface(p: &Pal, field: El) -> El {
+    field.pl(16.0).pr(12.0 - SCROLLBAR).pt(16.0).pb(8.0)
+        .color(p.text).w_full().min_h(EDITOR_MIN_H)
+        .caret(p.text, p.selection).selection_style(p.field_selection)
+        .enter_key_hint(if opencode_ui::style::touch_controls() {
+            rune::EnterKeyHint::Enter
+        } else {
+            rune::EnterKeyHint::Send
+        })
+}
+
+/// A separate draft uses the host's editor and handlers, not the routed session's prompt.
+pub fn thread_prompt<S: ComposerHost>(s: &S, p: &Pal, edit: &rune::TextEdit, placeholder: String) -> El {
+    let field = prompt_dir(crate::style::field(edit, PROMPT), false);
+    prompt_surface(p, field).label_static(opencode_i18n::t!("ui.promptInput.label"))
+        .placeholder(placeholder, p.faint).spellcheck(s.composer_spellcheck())
+}
+
+fn toolbar() -> El {
+    row().key("toolbar").h(44.0).px(8.0).gap(2.0).center_y()
+}
+
+fn send_control(p: &Pal, live: bool, label: &'static str, glyph: El) -> El {
+    submit_button(p, live).label_static(label).child(
+        glyph.color(submit_ink(p, composer_fill(p), live)).transition(stop_glyph_swap()),
+    )
+}
+
+/// Standalone editor with the normal prompt's scroll gutter, raised surface and send control.
+pub fn thread_card<S: ComposerHost>(s: &S, p: &Pal, scope: &str, input: El, live: bool, send: impl Fn(&mut S, &mut rune::Tx) + 'static) -> El {
+    let label = opencode_i18n::t!("ui.promptInput.send");
+    let button = send_control(p, live, label, icon(&ic::ARROW_UP, 16.0).key("send-glyph"));
+    let button = if live { button.help(label).help_above().on_press(send) } else { button };
+    let editor = crate::scroller::scroller(format!("{scope}-editor-scroll"))
+        .bar(crate::scroller::Bar::Styled(crate::scroller::native_bar(p)))
+        .build::<S>(p, col().w_full().shrink().max_h(COMPOSER_MAX_H).scroll_margin(16.0)
+            .scroll_fade(rune::ScrollFade::feather(16.0).end_only()),
+            col().w_full().pr(SCROLLBAR).child(input));
+    let card = col().role("form").w_full().max_w(crate::style::dock_w()).min_h(88.0).corners([RADIUS; 4])
+        .child(editor).child(toolbar().justify_end().child(el().key("submit-slot").size(28.0, 28.0).child(button)));
+    apply_card_surface(s, p, card, false)
+}
+
 /// Renders only an active request dock (question or permission) without the prompt composer,
 /// used on child/subagent sessions where no composer is shown
 /// (`packages/app/src/session/composer/session-composer-region.tsx:66-98`).
@@ -89,11 +133,7 @@ pub fn composer_in<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
         } else {
             opencode_i18n::t!("ui.promptInput.send")
         };
-        let b = submit_button(p, live).label_static(label).child(
-            glyph
-                .color(submit_ink(p, composer_fill(p), live))
-                .transition(stop_glyph_swap()),
-        );
+        let b = send_control(p, live, label, glyph);
         // Official `<Tooltip placement="top" inactive={!stopping && disabled}>` and
         // `tabIndex={mode === "normal" ? undefined : -1}` (`editor.tsx:1546-1569`).
         if live {
@@ -251,7 +291,7 @@ pub fn composer_in<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
                                     .pr(SCROLLBAR)
                                     .child(
                                         clip.child(
-                                            named_prompt(
+                                            prompt_surface(p, named_prompt(
                                                 s,
                                                 prompt_dir(
                                                     crate::style::field(
@@ -261,29 +301,12 @@ pub fn composer_in<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
                                                     s.composer_shell_mode(),
                                                 )
                                                 .key("prompt"),
-                                            )
-                                            // `ps-4 pt-4 pb-2`, and 12 less the gutter at the end
-                                            // (`editor.tsx:314`, `editor.css:29-34`), on the editor itself,
-                                            // so they follow its own direction and cover the full 44 pt hit box.
-                                            .pl(16.0)
-                                            .pr(12.0 - SCROLLBAR)
-                                            .pt(16.0)
-                                            .pb(8.0)
-                                            .color(p.text)
-                                            .w_full()
-                                            .min_h(EDITOR_MIN_H)
+                                            ))
                                             // Official Desktop snaps composer line-wrap height in
                                             // 0 ms (`packages/app/src/composer/editor/editor.tsx`);
                                             // prompt submit flights still animate via `tx.animated()`.
                                             .placeholder(placeholder_text, placeholder_color)
-                                            .caret(p.text, p.selection)
-                                            .selection_style(p.field_selection)
                                             .spellcheck(s.composer_spellcheck() && !s.composer_shell_mode())
-                                            .enter_key_hint(if opencode_ui::style::touch_controls() {
-                                                rune::EnterKeyHint::Enter
-                                            } else {
-                                                rune::EnterKeyHint::Send
-                                            })
                                             .on_edit(S::composer_edit_mut)
                                             .pill_style(composer_pill_style(
                                                 p,
@@ -373,14 +396,8 @@ pub fn composer_in<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
                             None => cluster,
                         }
                     });
-                    let bar = row()
-                        .key("toolbar")
+                    let bar = toolbar()
                         .transition(s.composer_face_transition())
-                        // `editor.tsx:424-462`: 44 tall, 8 in, the pickers 2 apart.
-                        .h(44.0)
-                        .px(8.0)
-                        .gap(2.0)
-                        .center_y()
                         .children(s.composer_toolbar_items(p, scope, busy && ready))
                         // Trailing controls (Exit shell, dictation mic, and Send/Stop) ride the
                         // composer's right edge together as one matched cluster; the button's own
