@@ -80,17 +80,27 @@ fn send_control(p: &Pal, live: bool, label: &'static str, glyph: El) -> El {
 }
 
 /// Standalone editor with the normal prompt's scroll gutter, raised surface and send control.
-pub fn thread_card<S: ComposerHost>(s: &S, p: &Pal, scope: &str, input: El, live: bool, send: impl Fn(&mut S, &mut rune::Tx) + 'static) -> El {
+pub struct ThreadControls {
+    pub inline: bool,
+    pub input: El,
+    pub chips: Option<El>,
+    pub attach: Option<El>,
+    pub selector: Option<El>,
+}
+
+pub fn thread_card<S: ComposerHost>(s: &S, p: &Pal, scope: &str, controls: ThreadControls, live: bool, send: impl Fn(&mut S, &mut rune::Tx) + 'static) -> El {
+    let ThreadControls { inline, input, chips, attach, selector } = controls;
     let label = opencode_i18n::t!("ui.promptInput.send");
     let button = send_control(p, live, label, icon(&ic::ARROW_UP, 16.0).key("send-glyph"));
     let button = if live { button.help(label).help_above().on_press(send) } else { button };
     let editor = crate::scroller::scroller(format!("{scope}-editor-scroll"))
         .bar(crate::scroller::Bar::Styled(crate::scroller::native_bar(p)))
-        .build::<S>(p, col().w_full().shrink().max_h(COMPOSER_MAX_H).scroll_margin(16.0)
+        .build::<S>(p, col().w_full().shrink().max_h(if inline { 200.0 } else { COMPOSER_MAX_H }).scroll_margin(16.0)
             .scroll_fade(rune::ScrollFade::feather(16.0).end_only()),
             col().w_full().pr(SCROLLBAR).child(input));
     let card = col().role("form").w_full().max_w(crate::style::dock_w()).min_h(88.0).corners([RADIUS; 4])
-        .child(editor).child(toolbar().justify_end().child(el().key("submit-slot").size(28.0, 28.0).child(button)));
+        .children(chips).child(editor).child(toolbar().children(attach).children(selector).child(el().grow(1.0))
+            .child(el().key("submit-slot").size(28.0, 28.0).child(button)));
     apply_card_surface(s, p, card, false)
 }
 

@@ -84,6 +84,8 @@ string_enum! {
         SplitPane = "splitPane",
         /// An inline syntax-highlighted code snippet without requiring a workspace file.
         Code = "code",
+        /// Selectable highlighted unified diff with inline child slots.
+        SelectableDiff = "selectableDiff",
         /// A scrollable thread of user and assistant messages.
         Thread = "thread",
         /// A composer independent of the current session.
@@ -141,7 +143,7 @@ impl NodeKind {
             Self::Box | Self::Row | Self::Col | Self::Frame | Self::Spacer | Self::Divider | Self::Listbox | Self::Option | Self::SplitPane => NodeCategory::Layout,
             Self::Text | Self::Rich | Self::Icon | Self::Image | Self::Video | Self::Surface | Self::Metric | Self::Shimmer | Self::Keybind | Self::ProgressCircle => NodeCategory::Content,
             Self::Button | Self::IconButton | Self::Switch | Self::Checkbox | Self::Radio | Self::Field | Self::Select | Self::Segmented | Self::Loader | Self::ServerIndicator | Self::Pill | Self::Badge | Self::SettingsRow | Self::SettingsList | Self::FlyoutRow | Self::DialogHeader | Self::Tooltip | Self::DragItem | Self::DropZone => NodeCategory::Control,
-            Self::Code | Self::Thread | Self::ThreadComposer | Self::Markdown | Self::VirtualList | Self::TerminalSurface | Self::TerminalTabLabel | Self::BrowserSurface | Self::CodeView | Self::DiffView | Self::FileTree | Self::PanelSidebar | Self::OpenInButton | Self::OfficePages | Self::OfficeSheet | Self::GenUi | Self::Embed | Self::PerfChart => NodeCategory::Native,
+            Self::Code | Self::SelectableDiff | Self::Thread | Self::ThreadComposer | Self::Markdown | Self::VirtualList | Self::TerminalSurface | Self::TerminalTabLabel | Self::BrowserSurface | Self::CodeView | Self::DiffView | Self::FileTree | Self::PanelSidebar | Self::OpenInButton | Self::OfficePages | Self::OfficeSheet | Self::GenUi | Self::Embed | Self::PerfChart => NodeCategory::Native,
         }
     }
 
@@ -188,6 +190,7 @@ impl NodeKind {
             Self::DropZone => &UI_DROP_ZONE_PROPS,
             Self::SplitPane => &UI_SPLIT_PANE_PROPS,
             Self::Code => &UI_CODE_PROPS,
+            Self::SelectableDiff => &UI_SELECTABLE_DIFF_PROPS,
             Self::Thread => &UI_THREAD_PROPS,
             Self::ThreadComposer => &UI_THREAD_COMPOSER_PROPS,
             Self::Markdown => &UI_MARKDOWN_PROPS,
@@ -636,6 +639,16 @@ pub static UI_SELECT_PROPS: PropsSpec = PropsSpec::new("UiSelectProps", Some(&UI
     PropSpec::new("onChange", PropType::Handler, false),
 ]);
 
+/// `UiSelectableDiffProps`.
+pub static UI_SELECTABLE_DIFF_PROPS: PropsSpec = PropsSpec::new("UiSelectableDiffProps", Some(&UI_LAYOUT_PROPS), &[
+    PropSpec::new("path", PropType::String, true),
+    PropSpec::new("rows", PropType::List("UiSelectableDiffRow"), true),
+    PropSpec::new("highlights", PropType::List("UiDiffHighlight"), false),
+    PropSpec::new("revealRow", PropType::Integer, false),
+    PropSpec::new("revealKey", PropType::String, false),
+    PropSpec::new("onSelect", PropType::Handler, false),
+]);
+
 /// `UiServerIndicatorProps`.
 pub static UI_SERVER_INDICATOR_PROPS: PropsSpec = PropsSpec::new("UiServerIndicatorProps", Some(&UI_LAYOUT_PROPS), &[
     PropSpec::new("health", PropType::Record("ServerHealth"), false),
@@ -734,9 +747,14 @@ pub static UI_TEXT_PROPS: PropsSpec = PropsSpec::new("UiTextProps", Some(&UI_LAY
 
 /// `UiThreadComposerProps`.
 pub static UI_THREAD_COMPOSER_PROPS: PropsSpec = PropsSpec::new("UiThreadComposerProps", Some(&UI_LAYOUT_PROPS), &[
+    PropSpec::new("selector", PropType::Record("UiThreadSelector"), false),
+    PropSpec::new("onSelect", PropType::Handler, false),
+    PropSpec::new("attachments", PropType::List("UiThreadAttachment"), false),
+    PropSpec::new("onAttachmentsChange", PropType::Handler, false),
     PropSpec::new("editor", PropType::Handle("Editor"), true),
     PropSpec::new("placeholder", PropType::String, false),
     PropSpec::new("disabled", PropType::Bool, false),
+    PropSpec::new("onDismiss", PropType::Handler, false),
     PropSpec::new("onSubmit", PropType::Handler, true),
 ]);
 

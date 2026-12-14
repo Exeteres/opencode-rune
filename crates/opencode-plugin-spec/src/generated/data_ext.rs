@@ -11,6 +11,21 @@ use serde_json::Value;
 use super::*;
 use crate::{ColorSpec, impl_record};
 
+/// Where an image stands, from `Images.State`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageState {
+    /// Loading, loaded or failed.
+    pub status: ImageStatus,
+    /// Its width in pixels, once loaded.
+    pub width: Option<f64>,
+    /// Its height in pixels, once loaded.
+    pub height: Option<f64>,
+    /// Why it failed.
+    pub error: Option<String>,
+}
+impl_record!(ImageState, ["status", "width", "height", "error"], [], []);
+
 /// Initial playback options for `Video.Open`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

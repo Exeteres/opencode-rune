@@ -530,7 +530,7 @@ pub fn poll(app: &mut App, fresh: bool, transcript_fresh: bool, watched_stamp: u
     servers::poll_actions(app, tx);
     if metrics_flag_enabled() { mark(&app.plugins, now); }
     let asked = app.plugins.asked.replace(false);
-    let mut changed = sync_changed;
+    let mut changed = sync_changed | crate::plugin_host::ui::thread::files::poll(app, tx);
     let focused_pill = tx.focused().and_then(|k| k.strip_prefix("plugin-titlebar-"));
     if app.plugins.titlebar_focus.as_deref() != focused_pill {
         app.plugins.titlebar_focus = focused_pill.map(str::to_owned);

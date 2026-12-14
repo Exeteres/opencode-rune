@@ -159,6 +159,9 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
         builder.register_slot(&services::ui::LAYOUT_SCROLL);
         builder.register_slot(&crate::popup::context::MESSAGE_MENU_SNAPSHOT);
         builder.register_slot(&ui::prompt_dialog::PROMPT_DIALOG);
+        builder.register_slot(&ui::thread::picker::PICKER);
+        builder.register_slot(&ui::selectable_diff::EDGES);
+        builder.register_slot(&ui::thread::files::PENDING);
         builder.register_slot(&ui::inspector::PLUGIN_INSPECTOR);
         builder.add_setup("plugin_host.inspector", ui::inspector::on_setup);
         builder
@@ -194,7 +197,7 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
             opencode_kernel::OverlayRegistration::<App>::new("plugin.popover")
                 .with_render(crate::overlays::layer::PLUGIN_TOP, |s, cx| {
                     let p = &crate::palette::pal(s.dark(cx));
-                    popover_view(s, p)
+                    ui::thread::picker::layer(s, p).map_or_else(|| popover_view(s, p), |layer| vec![layer])
                 })
                 .above("plugin.window_overlay")
                 .with_key(popover_key),

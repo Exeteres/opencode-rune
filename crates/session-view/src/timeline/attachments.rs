@@ -26,6 +26,16 @@ pub fn any(id: &str) -> bool {
         || !model::user_secrets(id).is_empty()
 }
 
+pub fn inline_files<S: TimelineHost>(s: &S, p: &Pal, id: &str, files: std::sync::Arc<[Attachment]>, right: bool) -> El {
+    let mut items = row().key("attachments").w_frac(0.82).max_w(BUBBLE_MAX).gap(8.0).flex_wrap().items_start();
+    if right { items = items.justify_end(); }
+    for (i, f) in files.iter().enumerate() {
+        items = items.child(if f.is_image() { thumb(s, p, id, &files, i) } else { file_card::<S>(p, i, f) });
+    }
+    let outer = row().w_full();
+    if right { outer.justify_end() } else { outer }.child(items)
+}
+
 pub fn view<S: TimelineHost>(s: &S, p: &Pal, id: &str) -> Option<El> {
     let files = model::user_files(id);
     let refs = opencode_kit::mention::user_path_attachments(id);
@@ -91,7 +101,7 @@ fn thumb<S: TimelineHost>(s: &S, p: &Pal, message: &str, files: &std::sync::Arc<
 
 /// Anything else: its card, titled by its file name with its type under it, that shows the
 /// file where it is, or saves it when it has no path here (`region.tsx` `openAttachment`).
-fn file_card<S: TimelineHost>(p: &Pal, i: usize, f: &Attachment) -> El {
+pub(crate) fn file_card<S: TimelineHost>(p: &Pal, i: usize, f: &Attachment) -> El {
     let name = opencode_kit::path::basename(&f.name).to_owned();
     let label = if f.mime == "application/pdf" { "PDF".to_owned() } else { type_label(&f.name) };
     let file = f.clone();

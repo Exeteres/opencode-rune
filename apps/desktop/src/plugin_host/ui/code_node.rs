@@ -189,6 +189,10 @@ fn cap_input(raw: &str) -> &str {
     byte_capped
 }
 
+pub(super) fn highlights(content: &str, lang: Option<&str>) -> Arc<HighlightChunk> {
+    CACHE.with(|c| c.borrow_mut().get_or_build(cache_key(content, lang), content, lang).1)
+}
+
 fn cache_key(content: &str, lang: Option<&str>) -> u64 {
     let mut h = DefaultHasher::new();
     content.hash(&mut h);

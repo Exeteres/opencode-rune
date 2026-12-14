@@ -515,12 +515,30 @@ thread_local! {
 }
 
 /// The round button on a chip's corner that shows on hover, for a chip `w` wide.
+pub fn thread_chip<S: ComposerHost>(s: &S, p: &Pal, file: &Attachment, key: String, remove: Option<impl Fn(&mut S, &mut Tx) + 'static>) -> El {
+    let (w, body) = match s.media_store().image_sized(file, 160.0).filter(|img| img.error().is_none()) {
+        Some(img) => {
+            let thumb = el().key("attachment-thumb").size(THUMB.0, THUMB.1).radius(6.0).fill(p.layer2)
+                .pixels_fit(img.pixels(), SurfaceFit::Fill).label(file.name.clone());
+            let held = el().key("held").size(THUMB.0, THUMB.1);
+            (THUMB.0, opens(s, thumb, held, Strip::new(key.clone(), std::sync::Arc::from([file.clone()]), 0), img, None))
+        }
+        None => (160.0, crate::timeline::attachments::file_card::<S>(p, 0, file).help_above()),
+    };
+    let button = remove.map_or_else(el, |on| remove_button_tx(p, w, on));
+    attachment_chip(key, false, false, opencode_ui::popover::motion::slide(s.knobs()), rune::Shadow::default(), body, button)
+}
+
 pub fn remove_button<S: 'static>(
     p: &Pal,
     _name: &str,
     w: f32,
     on: impl Fn(&mut S) + 'static,
 ) -> El {
+    remove_button_tx(p, w, move |s: &mut S, _| on(s))
+}
+
+fn remove_button_tx<S: 'static>(p: &Pal, w: f32, on: impl Fn(&mut S, &mut Tx) + 'static) -> El {
     el()
         .key("remove")
         .role("button")
@@ -535,7 +553,7 @@ pub fn remove_button<S: 'static>(
         .group_opacity(if crate::style::hover_none() { 1.0 } else { 0.0 }, 1.0)
         .on_press(move |s: &mut S, tx: &mut Tx| {
             tx.follow_edge();
-            on(s);
+            on(s, tx);
         })
         .child(icon(&ic::XMARK_SMALL, 12.0).color(p.icon_contrast))
 }
