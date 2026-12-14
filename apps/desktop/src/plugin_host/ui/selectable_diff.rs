@@ -228,16 +228,21 @@ pub(super) fn node(a: &mut NodeArgs) -> Result<El, String> {
             strip = strip.child(gutter).child(text(marker).font(look.mono.lh(HEIGHT)).color(look.muted));
         }
         let mut bgs = marks.spans(index, line, &look);
-        let mut shown = line.to_owned();
-        if marks.groups.values().any(|&(first,last)| first <= index && index < last) {
-            shown.push(' ');
-            bgs.push((line.len()..shown.len(), look.selection));
-        } else if line.is_empty() { shown.push(' '); }
+        // Rune validates the text of every intermediate row on commit. Painting a
+        // selected newline must not append a byte when the caret moves past it.
+        let newline = marks.groups.values().any(|&(first, last)| first <= index && index < last);
+        let shown = if line.is_empty() { " " } else { line };
+        if newline && line.is_empty() { bgs.push((0..1, look.selection)); }
         let spans = look.spans(shown.len(), &syntax[n], &bgs, None);
-        let (shown, spans) = expand_tabs_at(&shown, spans, 4);
-        let body = text(shown).key(id).grow(1.0)
+        let (shown, spans) = expand_tabs_at(shown, spans, 4);
+        let end = shown.len();
+        let mut body = text(shown).key(id).grow(1.0)
             .font(look.mono.lh(HEIGHT)).color(if marker.is_empty() { look.muted } else { look.plain })
             .single_line().selectable(true).selection_color(look.selection).spans(spans);
+        if newline && !line.is_empty() {
+            let cell = rune::InlineBox::new(look.mono.size * 0.6, HEIGHT).align(rune::InlineAlign::TextCenter);
+            body = body.inline(end, cell, rune::el().fill(look.selection).inert().a11y_hidden());
+        }
         strip = strip.child(body);
         rows = slot(rows.child(strip), item, "after", &mut children, viewport)?;
     }
