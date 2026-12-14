@@ -2241,7 +2241,8 @@
       { "name": "radius", "type": "number?", "since": "1.5", "doc": "Corner radius in points. Defaults to 6 for `normal` dialogs and 12 for `tall`, `large` and `x-large`." },
       { "name": "hideScrollbar", "type": "boolean?", "since": "1.5", "doc": "Hides the scroll bar when a `normal` dialog's content overflows, as Desktop's `dialog-content` does. Defaults to false." },
       { "name": "render", "type": "(view: View, props: DialogProps) -> UiNode?", "doc": "Draws its body inside the host's dialog frame: Desktop's dialog with the overlay elevation. A normal one is as tall as its content on layer-01 with 6-point corners; a tall one is as tall as its content up to its size's height on bg-base with 12-point corners, and what in it may shrink (`shrink: true`, `minH: 0`) gives way once it is that tall; a large or x-large one is its size's height on bg-base with 12-point corners, so its body can fill it (`h: \"full\"`)." },
-      { "name": "onDismiss", "type": "(() -> ())?", "doc": "Runs when Esc or a click outside closes it." }
+      { "name": "canDismiss", "type": "(() -> boolean)?", "doc": "Synchronous predicate checked before Escape, a backdrop press or the header close button dismisses the dialog. Omit to allow dismissal. Only true permits dismissal when provided. Dialog.Close bypasses this check." },
+      { "name": "onDismiss", "type": "(() -> ())?", "doc": "Runs after a user dismissal, never on a veto or Dialog.Close." }
     ] },
     { "name": "PopoverProps", "kind": "record", "doc": "What a popover's render receives.", "fields": [
       { "name": "data", "type": "{ [string]: any }?", "doc": "What `Popover.Open` or `ui.flyoutRow` passed." }

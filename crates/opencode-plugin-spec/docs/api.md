@@ -4647,7 +4647,8 @@ A modal dialog, opened with `Dialog.Open`.
 | `radius` | `number \| undefined` | Corner radius in points. Defaults to 6 for `normal` dialogs and 12 for `tall`, `large` and `x-large`. Since 1.5. |
 | `hideScrollbar` | `boolean \| undefined` | Hides the scroll bar when a `normal` dialog's content overflows, as Desktop's `dialog-content` does. Defaults to false. Since 1.5. |
 | `render` | `(view: View, props: DialogProps) => UiNode \| null \| undefined` | Draws its body inside the host's dialog frame: Desktop's dialog with the overlay elevation. A normal one is as tall as its content on layer-01 with 6-point corners; a tall one is as tall as its content up to its size's height on bg-base with 12-point corners, and what in it may shrink (`shrink: true`, `minH: 0`) gives way once it is that tall; a large or x-large one is its size's height on bg-base with 12-point corners, so its body can fill it (`h: "full"`). |
-| `onDismiss` | `(() => void) \| undefined` | Runs when Esc or a click outside closes it. |
+| `canDismiss` | `(() => boolean) \| undefined` | Synchronous predicate checked before Escape, a backdrop press or the header close button dismisses the dialog. Omit to allow dismissal. Only true permits dismissal when provided. Dialog.Close bypasses this check. |
+| `onDismiss` | `(() => void) \| undefined` | Runs after a user dismissal, never on a veto or Dialog.Close. |
 
 ### PopoverProps
 

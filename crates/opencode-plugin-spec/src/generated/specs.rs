@@ -453,7 +453,7 @@ pub struct DialogSpec {
     /// Hides the scroll bar when a `normal` dialog's content overflows, as Desktop's `dialog-content` does. Defaults to false.
     pub hide_scrollbar: Option<bool>,
 }
-impl_record!(DialogSpec, ["id", "title", "size", "layer", "radius", "hideScrollbar"], ["render", "onDismiss"], []);
+impl_record!(DialogSpec, ["id", "title", "size", "layer", "radius", "hideScrollbar"], ["render", "canDismiss", "onDismiss"], []);
 
 /// Popover content, opened with `Popover.Open` or `ui.flyoutRow`. The host owns placement, focus and dismissal.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

@@ -190,7 +190,13 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, 
                 tx.focused().map(str::to_owned)
             };
             app.plugins.dialog = Some(OpenDialog { plugin: plugin.clone(), id, data });
-            opencode_kernel::AppOverlays::on_overlay_opened(app, "plugin.dialog", return_focus);
+            // The generic Escape reducer pops before calling the registered dismiss handler.
+            // A guarded dialog consumes Escape itself and only pops after the predicate passes.
+            let entry = opencode_kernel::OverlayEntry {
+                id: "plugin.dialog", kind: opencode_kernel::OverlayKind::Dialog, return_focus,
+                dismiss_on_escape: !super::guarded_dialog(app),
+            };
+            let _ = app.kernel.step_overlay(opencode_kernel::OverlayEvent::Push(entry));
         }
         // Only the drawer kind view of this plugin that the More drawer shows opens one.
         Request::DrawerView { title, data } => {

@@ -718,7 +718,8 @@ fn flyout_row(a: &mut NodeArgs) -> Result<El, String> {
 }
 
 fn dialog_header(a: &mut NodeArgs) -> Result<El, String> {
-    ui_nodes::dialog_header(a, |close| close.on_press(|s: &mut App, tx: &mut Tx| requests::dismiss_dialog(s, tx)))
+    let guarded = cx::with_app(requests::guarded_dialog).unwrap_or(false);
+    ui_nodes::dialog_header(a, |close| close.preserve_focus_on_press(guarded).on_press(requests::dismiss_dialog))
 }
 
 fn markdown(a: &mut NodeArgs) -> Result<El, String> {

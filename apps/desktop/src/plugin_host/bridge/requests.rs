@@ -6,6 +6,7 @@ mod panels;
 
 use std::cell::Cell;
 
+use opencode_plugin_runtime::js::{Data, JsFn};
 use rune::Tx;
 
 use super::cx::Request;
@@ -173,19 +174,32 @@ fn close_dialog_overlay(app: &mut App, tx: &mut Tx) {
     }
 }
 
-/// Esc or a press outside closed the open dialog: its `onDismiss` runs.
+fn dialog_handler(app: &App, name: &str) -> Option<(usize, JsFn)> {
+    let open = app.plugins.dialog.as_ref()?;
+    let (i, p) = app.plugins.running().find(|(_, p)| p.half.id == open.plugin)?;
+    let contributions = p.half.contribs.borrow();
+    let dialog = contributions.dialogs.iter().find(|c| c.spec.id == open.id)?;
+    Some((i, dialog.f(name)?.clone()))
+}
+
+pub fn guarded_dialog(app: &App) -> bool {
+    dialog_handler(app, "canDismiss").is_some()
+}
+
+/// Check the live predicate before changing the dialog, overlay stack or return focus.
+/// Explicit Close requests and plugin teardown use their own unconditional paths.
 pub fn dismiss_dialog(app: &mut App, tx: &mut Tx) {
-    let Some(open) = app.plugins.dialog.take() else { return };
+    if app.plugins.dialog.is_none() { return; }
+    if let Some((i, guard)) = dialog_handler(app, "canDismiss") {
+        let Some(script) = app.plugins.list[i].adopted_script() else { return };
+        if !matches!(super::cx::enter(app, || script.eval_fn(&guard, &[])), Ok(Data::Bool(true))) {
+            return;
+        }
+    }
+    let found = dialog_handler(app, "onDismiss");
+    app.plugins.dialog = None;
     tx.instant();
     close_dialog_overlay(app, tx);
-    let found = app.plugins.running().find_map(|(i, p)| {
-        (p.half.id == open.plugin).then(|| {
-            p.half.contribs.borrow().dialogs.iter()
-                .find(|c| c.spec.id == open.id)
-                .and_then(|c| c.f("onDismiss").cloned())
-                .map(|f| (i, f))
-        }).flatten()
-    });
     if let Some((i, f)) = found {
         super::commands::spawn(app, i, &f, &[], tx);
     }
