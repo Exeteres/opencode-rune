@@ -27,6 +27,8 @@ pub fn all() -> Vec<HostNode> {
         ui_nodes::node("switch", switch),
         ui_nodes::node("select", select),
         ui_nodes::node("field", field),
+        ui_nodes::node("thread", super::thread::messages),
+        ui_nodes::node("threadComposer", |a| editor_node(a, true)),
         ui_nodes::node("pill", pill),
         ui_nodes::node("settingsRow", settings_row),
         ui_nodes::node("settingsList", settings_list),
@@ -173,6 +175,10 @@ fn find_handed_key(handed: &[(rune::Key, bool, &'static str)], ev: &rune::KeyEve
 /// Desktop's `TextInput` over the plugin's editor (`ctx:CreateEditor`). Enter fires the
 /// editor's `Submitted` signal and any `onSubmit` handler prop.
 fn field(a: &mut NodeArgs) -> Result<El, String> {
+    editor_node(a, false)
+}
+
+fn editor_node(a: &mut NodeArgs, composer: bool) -> Result<El, String> {
     let editor = a.data("editor").ok_or("ui.field needs an editor from ctx.CreateEditor")?;
     let raw_id = editor
         .get("id")
@@ -181,6 +187,9 @@ fn field(a: &mut NodeArgs) -> Result<El, String> {
     let (Some(plugin), Some(index)) = (editor.get("plugin").as_str().map(str::to_owned), raw_id.and_then(|n| usize::try_from(n).ok())) else {
         return Err("ui.field needs an editor from ctx.CreateEditor".into());
     };
+    if composer && ui_nodes::rendering().as_deref() != Some(plugin.as_str()) {
+        return Err("ui.threadComposer needs an editor from the rendering plugin".into());
+    }
     let in_aux = crate::plugin_host::aux_windows::aux_render_context().is_some();
     if in_aux {
         warn_aux_field_once(&plugin);
@@ -190,6 +199,9 @@ fn field(a: &mut NodeArgs) -> Result<El, String> {
     cx::with_app(|app| {
         let editors = app.plugins.editors.borrow();
         let Some(edit) = editors.get(&(plugin.clone(), index)) else { return Ok(el()) };
+        if composer {
+            return Ok(super::thread::composer(a, app, edit, plugin, index, in_aux));
+        }
         if a.string("variant") == Some("filter") {
             return Ok(filter_field(a, edit, plugin, index, in_aux));
         }

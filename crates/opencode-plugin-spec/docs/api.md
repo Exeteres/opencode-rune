@@ -797,6 +797,8 @@ OS-backed encrypted secret storage (macOS Keychain, Windows Credential Manager, 
 | `ui.dropZone(props: UiDropZoneProps, children?: UiNode[]) => UiNode` | control | [`UiDropZoneProps`](#uidropzoneprops) | Drop target accepting items from `ui.dragItem` sources in the same `group`, with before/inside/after placement. Since 1.15. |
 | `ui.splitPane(props: UiSplitPaneProps, children: UiNode[]) => UiNode` | layout | [`UiSplitPaneProps`](#uisplitpaneprops) | Two panes separated by a pointer- and keyboard-resizable divider. Since 1.15. |
 | `ui.code(props: UiCodeProps) => UiNode` | native | [`UiCodeProps`](#uicodeprops) | An inline syntax-highlighted code snippet without requiring a workspace file. Since 1.15. |
+| `ui.thread(props: UiThreadProps) => UiNode` | native | [`UiThreadProps`](#uithreadprops) | A scrollable thread of user and assistant messages. |
+| `ui.threadComposer(props: UiThreadComposerProps) => UiNode` | native | [`UiThreadComposerProps`](#uithreadcomposerprops) | A composer independent of the current session. |
 | `ui.markdown(props: UiMarkdownProps) => UiNode` | native | [`UiMarkdownProps`](#uimarkdownprops) | Markdown, as the timeline draws a reply. |
 | `ui.virtualList(props: UiVirtualListProps) => UiNode` | native | [`UiVirtualListProps`](#uivirtuallistprops) | A long list that builds only its visible rows. |
 | `ui.terminalSurface(props: UiTerminalSurfaceProps) => UiNode` | native | [`UiTerminalSurfaceProps`](#uiterminalsurfaceprops) | A terminal. |
@@ -820,6 +822,8 @@ Heavy engines stay native in the host. JavaScript plugins compose them as opaque
 | Node | Engine | Stays native | Moves to JS |
 |---|---|---|---|
 | `ui.code` | Code view syntax highlighter | Tokenizing, theme color mapping, line numbers and optional wrapping | Code text, language, wrapping and display limits |
+| `ui.thread` | Session view | Message layout and Markdown | Messages and identity |
+| `ui.threadComposer` | Session view | Editing, layout and submit control | Draft ownership and submission |
 | `ui.markdown` | Markdown renderer with Mermaid diagrams | Parsing and AST caching, paragraph shaping, code fences, Mermaid layout | What to show, streaming state, highlights |
 | `ui.virtualList` | Virtualized rows | Viewport windowing, height cache, scroll anchoring, incremental mounting | Row count, version and each row's content |
 | `ui.terminalSurface` | Terminal emulator over the server's PTY stream | VT parsing, scrollback, cell grid, IME and key encoding, the PTY stream | Tabs and their titles, commands, the + menu row, the narrow view |
@@ -1558,6 +1562,15 @@ Which modal overlay layer a plugin dialog sits in.
 |---|---|
 | `"standard"` | Standard modal dialog layer, beneath elevated system recovery and server dialogs. Since 1.5. |
 | `"elevated"` | Elevated modal dialog layer, above standard dialogs and recovery prompts. The default. Since 1.5. |
+
+### ThreadRole
+
+The author of a thread message.
+
+| Value | Meaning |
+|---|---|
+| `"user"` | A user message. |
+| `"assistant"` | An assistant reply. |
 
 ### StoreScope
 
@@ -2716,6 +2729,39 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 | `wrap` | `boolean \| undefined` | Wraps long lines instead of keeping single-line rows. Defaults to false. Since 1.15. |
 | `lineNumbers` | `boolean \| undefined` | Shows a line-number gutter beside each line. Defaults to false. Since 1.15. |
 | `maxLines` | `number \| undefined` | Caps visible viewport height to this many lines (scrolling when content exceeds it). Since 1.15. |
+
+### UiThreadMessage
+
+One message in a thread.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | `string` | Stable identifier within this thread. |
+| `role` | `ThreadRole` | The message author. |
+| `text` | `string` | The message body. |
+
+### UiThreadProps
+
+A conversation independent of the session timeline. Use a distinct key per thread.
+
+Also takes every field of [`UiLayoutProps`](#uilayoutprops).
+
+| Field | Type | Description |
+|---|---|---|
+| `messages` | `UiThreadMessage[]` | Messages in chronological order. |
+
+### UiThreadComposerProps
+
+A standalone composer. Use a distinct key and editor per draft.
+
+Also takes every field of [`UiLayoutProps`](#uilayoutprops).
+
+| Field | Type | Description |
+|---|---|---|
+| `editor` | `Editor` | A plugin-owned draft created with `ctx.CreateEditor`. |
+| `placeholder` | `string \| undefined` | Shows when empty. |
+| `disabled` | `boolean \| undefined` | Blocks editing and submission. |
+| `onSubmit` | `UiHandler` | Receives `event.text`. Clear the editor after accepting the submission. |
 
 ### UiMarkdownProps
 

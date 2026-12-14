@@ -7,6 +7,7 @@ pub(crate) mod dnd;
 pub(crate) mod editors;
 pub(crate) mod inspector;
 pub(crate) mod nodes;
+mod thread;
 #[cfg(feature = "office")]
 mod office_nodes;
 mod overlays;
